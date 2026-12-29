@@ -1,0 +1,20 @@
+LIBRARY vulkan-1.dll
+EXPORTS
+vkAllocateMemory
+vkBindBufferMemory
+vkCmdBindDescriptorSets
+vkCmdBindIndexBuffer
+vkCmdBindPipeline
+vkCmdBindVertexBuffers
+vkCmdDrawIndexed
+vkCmdPushConstants
+vkCmdSetScissor
+vkCreateBuffer
+vkDestroyBuffer
+vkDeviceWaitIdle
+vkFreeMemory
+vkGetBufferMemoryRequirements
+vkGetInstanceProcAddr
+vkGetPhysicalDeviceMemoryProperties
+vkMapMemory
+vkUnmapMemory

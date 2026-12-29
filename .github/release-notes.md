@@ -7,6 +7,8 @@ A full map for Bloodborne in Lantern Engine. Based on [Hunter's Atlas](https://g
 
 Each zip is complete except for ReShade, which you get from [reshade.me](https://reshade.me) (6.9.1 with full add-on support). Follow [Install](https://github.com/chinedooo/Hunters-Wayfinder#install), or `READ ME FIRST.txt` in the zip.
 
+The add-on in the zips is built by GitHub from the source code here. If your antivirus warns you, see [If your antivirus warns you](https://github.com/chinedooo/Hunters-Wayfinder#if-your-antivirus-warns-you).
+
 The "Source code" files are only for people who want to build it themselves.
 
 You need Bloodborne 1.09 (CUSA00207) and Lantern Engine. Tested on Lantern Engine 0.9.44-beta.1, for offline play.

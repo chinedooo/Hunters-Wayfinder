@@ -1,4 +1,4 @@
-# A tag such as v1.0.0 becomes a release with both complete zips. Run by hand, it packs the current files again for a release that exists. ReShade64.dll is not included; players add it themselves.
+# A tag such as v1.0.0 becomes a release with both complete zips. The add-on in them is built here from the source (build.yml). Run by hand, it packs the current files again for a release that exists. ReShade64.dll is not included; players add it themselves.
 name: release
 on:
   push:
@@ -9,25 +9,48 @@ on:
         description: Release whose zips to replace, such as v1.0.0
         required: true
 permissions:
-  contents: write
+  contents: read
 jobs:
+  build:
+    uses: ./.github/workflows/build.yml
   release:
+    needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v4
-      - name: Pack and publish
+      - uses: actions/download-artifact@v4
+        with: { name: hunters_atlas.addon64, path: hunters_atlas_lantern }
+      - name: Pack
         env:
-          GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           set -e
           v=${TAG#v}; v=${v%.0}; n=Hunters-Wayfinder-for-Lantern-$v
           test -s hunters_atlas_lantern/hunters_atlas.addon64
+          chmod 644 hunters_atlas_lantern/hunters_atlas.addon64
           zip -qr "$n.zip" hunters_atlas hunters_atlas_lantern
           cp -r find-the-maps/. .
           zip -qr "$n-Find-the-Maps.zip" hunters_atlas hunters_atlas_lantern
+          echo "n=$n" >> "$GITHUB_ENV"; echo "v=$v" >> "$GITHUB_ENV"
+      - name: Record where the files were built
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            hunters_atlas_lantern/hunters_atlas.addon64
+            Hunters-Wayfinder-for-Lantern-*.zip
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          set -e
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" "$n.zip" "$n-Find-the-Maps.zip" --clobber
+            gh release edit "$TAG" --notes-file .github/release-notes.md
           else
             gh release create "$TAG" "$n.zip" "$n-Find-the-Maps.zip" --title "Hunter's Wayfinder $v for Lantern Engine" --notes-file .github/release-notes.md
           fi

@@ -711,8 +711,8 @@ void runtime_audio_menu_stats(BbMenuSoundStats *out) { if (out) *out = {}; }
 
 bool Map::GameBusy() { return Busy(); }
 
-extern "C" __declspec(dllexport) const char *NAME = "Hunter's Atlas";
-extern "C" __declspec(dllexport) const char *DESCRIPTION = "Fullscreen map (Hunter's Atlas 3.1) for Lantern Engine, with optional lamp travel.";
+extern "C" __declspec(dllexport) const char *NAME = "Hunter's Wayfinder";
+extern "C" __declspec(dllexport) const char *DESCRIPTION = "Full map for Bloodborne in Lantern Engine, with optional lamp travel. Based on Hunter's Atlas by MikeTat1988.";
 
 BOOL WINAPI DllMain(HINSTANCE h, DWORD reason, void *) {
     if (reason != DLL_PROCESS_ATTACH) return TRUE;
