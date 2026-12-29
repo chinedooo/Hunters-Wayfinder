@@ -13,7 +13,7 @@ This add-on runs in current versions of Lantern Engine and can turn the map to m
 ## Two versions: pick one
 
 - **Hunters-Wayfinder-for-Lantern-1.0**: an area shows on the map once you have lit one of its lamps
-- **Hunters-Wayfinder-for-Lantern-1.0-Find-the-Maps**: each area's map lies somewhere in the area, off the main path, and glows purple. Find it and press A to take it, and the game saves. Until then the area is only a dark smudge. If you beat the area's main boss first, its map opens too
+- **Hunters-Wayfinder-for-Lantern-1.0-Find-the-Maps**: each area's map lies somewhere in the area, off the main path, and glows purple. Find it and press A to take it. Until then the area is only a dark smudge. If you beat the area's main boss first, its map opens too
 
 ![Find the Maps: a map glows purple](images/map-to-find.jpg)
 
