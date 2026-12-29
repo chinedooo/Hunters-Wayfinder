@@ -8,16 +8,17 @@ has its own flat colour, stairs and ramps are marked, and places you cannot reac
 
 YOU NEED
   Bloodborne 1.09 (CUSA00207), and Lantern Engine. Made and tested on Lantern 0.9.44-beta.1.
-  ReShade 6.9.1 WITH FULL ADD-ON SUPPORT:   https://reshade.me
+  ReShade 6.9.1 is included. You do not have to download or run it.
   Offline play. This was not made or tested for online play.
 
 INSTALL  (game and launcher closed)
-  1. Extract this download into your Lantern Engine folder. You now have, side by side:
-       hunters_atlas\           the map
-       hunters_atlas_lantern\   the add-on
-  2. Do not run the ReShade setup. Open it as an archive with 7-Zip and copy ReShade64.dll from it into hunters_atlas_lantern
-  3. Double-click "Copy Extra variables line.cmd" in hunters_atlas_lantern. It says if something is missing and copies the line you need.
-  4. In Lantern Engine, open Settings > Diagnostics > Log, capture and extra variables, paste the line into "Extra variables", and play.
+  1. Extract this download. Put the two extracted folders into your Lantern Engine folder, next to Lantern Engine.exe:
+       Lantern Engine folder
+         Lantern Engine.exe
+         hunters_atlas\           the map
+         hunters_atlas_lantern\   the add-on
+  2. Double-click "Copy Extra variables line.cmd" in hunters_atlas_lantern. It copies the line you need, or says what is wrong.
+  3. Start Lantern Engine, open Settings > Diagnostics > Log, capture and extra variables, paste the line into "Extra variables", and play.
      The line is the same for everyone, wherever your Lantern Engine folder is:
        VK_INSTANCE_LAYERS=VK_LAYER_reshade VK_ADD_LAYER_PATH=..\hunters_atlas_lantern RESHADE_BASE_PATH_OVERRIDE=..\hunters_atlas_lantern
      If you already have something there, keep it and add the line after a space.
@@ -74,7 +75,7 @@ WHEN LAMP TRAVEL WON'T LET YOU TRAVEL  (so it can't be used to escape; the map t
   The game's own lamps are never blocked by the map.
 
 IF THE MAP DOES NOT OPEN
-  Look in hunters_atlas\hunters_atlas.log. It names any missing file. If there is no log, ReShade did not start: check steps 2 to 4.
+  Look in hunters_atlas\hunters_atlas.log. It names any missing file. If there is no log, ReShade did not start: check steps 1 to 3.
   If the game does not start any more, clear the Extra variables line. That switches everything here off.
 
 The files and folders still carry the name of the original, hunters_atlas.
@@ -90,7 +91,7 @@ CREDITS
   Lantern Engine                      Awaken                          https://github.com/Awakenchan/LanternEngine
   Look of the maps and world layout,  Filipe Ramos (u/Dibilowas)
   after the "Bloodborne World Map" by
-  ReShade                             Patrick Mours (crosire)         https://reshade.me
+  ReShade (included, unchanged)       Patrick Mours (crosire)         https://reshade.me
   Dear ImGui                          Omar Cornut and contributors    https://github.com/ocornut/imgui
 
 LICENCE  The code is GPL-2.0-or-later. The source is in hunters_atlas\source; source\build\CHANGES.txt lists what was changed.

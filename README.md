@@ -2,7 +2,7 @@
 
 A full map for Bloodborne on PC. Lantern Engine is the first version supported; [other ports](TODO.md) are still to be tested.
 
-**[Download the latest release](https://github.com/chinedooo/Hunters-Wayfinder/releases/latest)**. It is complete except for ReShade.
+**[Download the latest release](https://github.com/chinedooo/Hunters-Wayfinder/releases/latest)**. It is complete: ReShade is included.
 
 **Based on [Hunter's Atlas](https://github.com/MikeTat1988/HuntersAtlas) by MikeTat1988. The maps were redrawn for this mod from the game's data.** The background, the icons, some data files and much of the code are his.
 
@@ -87,7 +87,7 @@ The map changes no game files. It only reads the game's memory, with two excepti
 
 - Bloodborne 1.09 (CUSA00207)
 - Lantern Engine. Made and tested on 0.9.44-beta.1; other versions are untested
-- [ReShade 6.9.1 with full add-on support](https://reshade.me)
+- [ReShade](https://reshade.me) 6.9.1 is included, unmodified. You don't need to download it
 - Offline play. This was not made or tested for online play
 
 ## Install
@@ -95,20 +95,16 @@ The map changes no game files. It only reads the game's memory, with two excepti
 Close the game and Lantern Engine first.
 
 1. [Download](https://github.com/chinedooo/Hunters-Wayfinder/releases/latest) one of the two zips and extract it. Put the two extracted folders, **hunters_atlas** and **hunters_atlas_lantern**, into your Lantern Engine folder, next to **Lantern Engine.exe**.
-1. Download **ReShade 6.9.1 with full add-on support** from [reshade.me](https://reshade.me). Don't run it. Extract it with a program like 7-Zip, and put the extracted **ReShade64.dll** into **hunters_atlas_lantern**.
-1. In **hunters_atlas_lantern**, double-click **Copy Extra variables line.cmd**. It copies the line you need. If it says **STILL MISSING**, fix that first and run it again. You can also copy the line below yourself.
+1. In **hunters_atlas_lantern**, double-click **Copy Extra variables line.cmd**. It copies the line you need, or tells you what is wrong. You can also copy the line below yourself.
 1. Start Lantern Engine and go to **Settings > Diagnostics > Log, capture and extra variables**. Paste the line into **Extra variables**. If something is already there, keep it and add the line after a space. Then start the game.
 
-After step 2, it should look like this:
+After step 1, it should look like this:
 
 ```
 Lantern Engine folder
 ├─ Lantern Engine.exe
-├─ hunters_atlas_lantern
-│  ├─ hunters_atlas.addon64
-│  ├─ Copy Extra variables line.cmd
-│  └─ ReShade64.dll   (from step 2)
-└─ hunters_atlas
+├─ hunters_atlas
+└─ hunters_atlas_lantern
 ```
 
 The line is the same for everyone, wherever your Lantern Engine folder is:

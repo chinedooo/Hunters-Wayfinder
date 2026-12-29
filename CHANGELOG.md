@@ -12,6 +12,7 @@ The add-on by version, newest first. More detail is in `hunters_atlas/source/bui
 
 ## 1.0: Safer lamp travel
 
+- ReShade is included, so there is nothing else to download.
 - The add-on file carries its name and version, and GitHub builds it from the source here.
 - Travel is refused to a lamp where a hostile hunter of the story waits: the Grand Cathedral (the Bloody Crow or Eileen) and the Tomb of Oedon (Henryk).
 - The block during a fight also holds while an enemy strikes at the lamp instead of the hunter.

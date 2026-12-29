@@ -70,7 +70,8 @@ SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-ReShade 6.8.0 add-on headers (BSD-3-Clause OR MIT)  https://reshade.me
+ReShade 6.9.1 (ReShade64.dll, unmodified; BSD-3-Clause) and ReShade 6.8.0 add-on headers (BSD-3-Clause OR MIT)
+by Patrick Mours (crosire)  https://reshade.me
 
 Copyright 2014 Patrick Mours. All rights reserved.
 
