@@ -145,4 +145,4 @@ MikeTat1988 also has a [complete Lantern edition of Hunter's Atlas](https://gith
 
 **AI disclosure:** the Lantern add-on, the turning view, the cursor, the level control, the filter list, the lamp travel switch, the padlocks on gates, the maps to find, the redrawn maps, the world map, the fixes and this page were made with an AI (Claude, by Anthropic).
 
-**Licence:** the code is GPL-2.0-or-later, see [LICENSE](LICENSE). The maps and pictures are MikeTat1988's.
+**Licence:** the code is GPL-2.0-or-later, see [LICENSE](LICENSE). The maps were redrawn for this mod from the game's data. The background, icons and some data files are from Hunter's Atlas by MikeTat1988.
