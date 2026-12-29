@@ -143,7 +143,6 @@ Hunter's Wayfinder only supports Lantern Engine so far. These are the other port
 | Port | Runs on | Status |
 | --- | --- | --- |
 | [Lantern Engine](https://github.com/Awakenchan/LanternEngine) 0.9.44-beta.1 | Windows | Works, this is what it is made and tested on |
-| Lantern Engine, other versions | Windows | Not tested |
 | [bbport, Supermedo's version](https://github.com/Supermedo/bloodborne_pc) | Windows | Not tested. MikeTat1988's original [Hunter's Atlas](https://github.com/MikeTat1988/HuntersAtlas) supports this one |
 | [bbport](https://github.com/deadinside28/bloodborne_pc) | Linux, Windows | Not tested |
 | [bbhost](https://github.com/droogie/bbhost) | Windows, Linux | Not tested |
