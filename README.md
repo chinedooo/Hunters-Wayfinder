@@ -96,7 +96,7 @@ Close the game and Lantern Engine first.
 
 1. [Download](https://github.com/chinedooo/Hunters-Wayfinder/releases/latest) one of the two zips and extract it. Put the two extracted folders, **hunters_atlas** and **hunters_atlas_lantern**, into your Lantern Engine folder.
 1. Optional: in **hunters_atlas_lantern**, double-click **Check installation.cmd**. It checks that everything was put in the right place.
-1. Copy this line. It is the same for everyone, wherever your Lantern Engine folder is:
+1. Copy this line:
 
    ```
    VK_INSTANCE_LAYERS=VK_LAYER_reshade VK_ADD_LAYER_PATH=..\hunters_atlas_lantern RESHADE_BASE_PATH_OVERRIDE=..\hunters_atlas_lantern
