@@ -9,7 +9,6 @@ Hunter's Wayfinder is made for Lantern Engine. This is the list of other ways to
 | [bbport](https://github.com/deadinside28/bloodborne_pc) | Linux, Windows | Not tested |
 | [bbhost](https://github.com/droogie/bbhost) | Windows, Linux | Not tested |
 | [Nightwatch Co-op](https://github.com/vladtepes22/NightwatchCoop) | Windows, Linux through Proton | Not tested. The map has only been made for offline play |
-| [shadPS4](https://github.com/shadps4-emu/shadPS4) (an emulator) | Windows, Linux, macOS | Not tested |
 
 The add-on finds its way around the game's memory and Lantern Engine's window, so another port will probably need its own version.
 

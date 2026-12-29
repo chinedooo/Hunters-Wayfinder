@@ -147,7 +147,6 @@ Hunter's Wayfinder only supports Lantern Engine so far. These are the other port
 | [bbport](https://github.com/deadinside28/bloodborne_pc) | Linux, Windows | Not tested |
 | [bbhost](https://github.com/droogie/bbhost) | Windows, Linux | Not tested |
 | [Nightwatch Co-op](https://github.com/vladtepes22/NightwatchCoop) | Windows, Linux through Proton | Not tested. The map has only been made for offline play |
-| [shadPS4](https://github.com/shadps4-emu/shadPS4) (an emulator) | Windows, Linux, macOS | Not tested |
 
 [What I check on each port](TODO.md)
 
