@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (lamp marks, world map). See build/CHANGES.txt.
 #pragma once
 
 #include "imgui.h"
@@ -32,5 +33,14 @@ void DrawFloorTriangle(ImDrawList* draw, const ImVec2 screen[3],
                        const ImVec2 world_xz[3], const ImU32 tint[3],
                        float world_tile_units = 512.0f,
                        ImVec2 world_origin = ImVec2(0.0f, 0.0f));
+
+// The world map's picture sheet (art/world.bbra, two texels a metre). p: the four corners on the screen, from the top left, clockwise.
+// texels: how many texels of the sheet fall on one pixel. Smaller copies of the sheet keep it smooth when that is more than one.
+bool WorldReady();
+void DrawWorld(ImDrawList* draw, const ImVec2 p[4], ImVec2 uv0, ImVec2 uv1,
+               float texels, float alpha);
+// The same places as blurred dark blots (art/world-dark.bbra), for those not unlocked yet.
+void DrawWorldShade(ImDrawList* draw, const ImVec2 p[4], ImVec2 uv0, ImVec2 uv1, float alpha);
+bool WorldFloor(float u, float v);   // something is drawn at this spot of the sheet
 
 } // namespace BbMapArt

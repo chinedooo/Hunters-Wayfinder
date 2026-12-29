@@ -11,7 +11,7 @@ bool Start(const Card &card, const std::vector<unsigned char> &font, const char 
 void Frame(bool covered);                                               // once per picture; covered: Lantern's own menu is open
 void Draw(void *commands, uint32_t width, uint32_t height);
 bool Event(const void *sdl_event);                                      // true: the map used it
-uint32_t Pad(uint32_t buttons, const uint8_t axis[4], bool toggle);     // toggle: open or close the map. Returns the buttons left for the game
+uint32_t Pad(uint32_t buttons, const uint8_t axis[6], bool toggle);     // axis: both sticks, then LT and RT. toggle: open or close the map. Returns the buttons left for the game
 bool Shown();                                                           // the map or its tile in the pause menu is on the screen
 bool Open();                                                            // the map takes the controller and the keyboard
 bool WantsMouse();

@@ -2,6 +2,13 @@
 
 The add-on by version, newest first. More detail is in `hunters_atlas/source/build/CHANGES.txt`.
 
+## 0.6: Smooth zoom and a world map
+
+- Zooming is one smooth movement. Zoom out far enough and the area flows into a map of the whole world.
+- Arrows with "To: ..." show where passages lead. Zoom in on an unlocked place to open it.
+- Places without a lit lamp are dark, blurry smudges without names.
+- Lamps are purple and boss lamps red.
+
 ## 0.5: Maps that line up with the game
 
 - Floors now reach the real walls and ledges. Before, they stopped up to about a metre short, which made the hunter's marker look off the map.

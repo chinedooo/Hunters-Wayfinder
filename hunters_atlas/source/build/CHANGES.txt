@@ -1,8 +1,8 @@
 Hunter's Atlas for Lantern Engine, 2026-12-28. GPL-2.0-or-later. Written with an AI (Claude, by Anthropic).
 
 compact, atlas2 and native are MikeTat1988's files from https://github.com/MikeTat1988/HuntersAtlas (folder "source", taken in December 2026).
-Eight of them were changed, and each says so at its top. turning-view.patch holds every change: "patch -R -p1" in the source folder gives
-his files back. The folder lantern is new; build holds what is needed to build it.
+Eleven of them were changed, and each says so at its top; compact\world_map.h is new. turning-view.patch holds every change: "patch -R -p1" in the
+source folder gives his files back. The folder lantern is new; build holds what is needed to build it.
 
 Changes to the map
 - Turning view: the way the hunter faces is up. X (Square), R or a click on the footer switches it; settings.ini remembers it (facing_up).
@@ -19,6 +19,13 @@ Changes to the map
 - Floors, edges, steps and shadows get their colours from the map files now (vector.vert, vector_shader.h). The parchment, forest and town textures are
   no longer used on the floors, so forest-atlas.bbra and urban-atlas.bbra are not included.
 - Moving the map with the right stick: about three times as fast at 1440p, and the same share of the screen at every size. A slight push is still slow.
+- Zoom: one smooth movement instead of steps. LT and RT zoom faster the further they are pulled; - and + can be held. Recenter glides back to the hunter.
+- World map: zoomed out far enough, the area turns into its place on a map of the whole world (compact\world_map.h, bbport_map.cpp, bbport_map_art.cpp).
+  It shows the places with a lamp the hunter has lit, and the place the hunter is in; the others are blurred dark shapes without names (art\world-dark.bbra). Zooming in on an unlocked place opens it. Where a passage leads to a place
+  that does not touch, a red arrow shows the way, with "To:" and the name if it is far off, once both places are shown. The turning view turns north up there.
+  Every place has a turn of its own (world.json), so that Yharnam's streets run straight and Yahar'gul is at the top. North is the top of that map, and an
+  area lies the same way when it is opened. Which place lies where follows the map by Filipe Ramos.
+- The key beside the map has no frame any more. Lamps are purple and boss lamps red, on the map too.
 - An area name that is too long for its line is now shrunk to fit and centred (Byrgenwerth).
 - The line under the title ("Near" and the closest lamp) is left out when it would only repeat the title.
 - Closing the game while an area was still loading left it running unseen, for ever. The loading jobs are now never waited for at the very end.
@@ -39,7 +46,11 @@ Changes to the map files (maps-baked, from Hunters-Atlas-3.1-Lantern.zip)
   five levels. Stairs, ramps and slopes have lines across. Every lamp, pickup, ladder, gate, character and enemy that stood on the floor before still does.
 - base.a3z keeps only the height of each level, and the hatch files were left out: maps with illustrated floors never draw them.
 - The checksums (manifest.json, atlas2-index.json) were renewed; the one of the index is in lantern.cpp.
-- The files in maps are unchanged, and so are the pictures left in art. art\native-font.ttf is not included: the font is read from your copy of the game.
+- maps\world.json and art\world.bbra are new: where each place lies on the world map, its name, the passages, and one picture of each place, drawn from the
+  same navigation.a3z. All places of Yharnam lie where the game has them; places apart from it were put beside the passage that leads there. Where the
+  passages start and end was read from the game's own event files. The idea of the arrows and the two lamps is from the map by Filipe Ramos.
+- art\icons.bbra has two more pictures, the lit lamp and the boss lamp: the lantern of that sheet, tinted purple and red, with a glow. Which lamps are boss lamps is listed in world.json.
+- The other files in maps are unchanged, and so are the other pictures left in art. art\native-font.ttf is not included: the font is read from your copy of the game.
 
 New in the folder lantern
 - lantern.cpp: a ReShade add-on that runs the map in Lantern Engine. It reads the game the way runtime_map.c, runtime_atlas_state.c and

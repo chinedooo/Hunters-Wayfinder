@@ -68,8 +68,8 @@ void Callback(const ImDrawList*,const ImDrawCmd* command){auto start=Clock::now(
   auto& n=*area->illustrated;Upload(illustrated_gpu,n.buffers,area->serial);auto cmd=state->CommandBuffer;draw_calls=0;
   // Everything from low to high; then the level in front, chosen or followed. While one is chosen, the others step back.
   const int chosen=ChosenLevel()-1,focus=chosen<0&&prior_valid?n.focus:-1;const float line=std::clamp(.3f*frame.zoom,.9f*frame.scale,1.7f*frame.scale),back=chosen<0?1.f:.40f;
-  RenderMesh(cmd,n.ground,illustrated_gpu,c,3,{back,back,back,1},line);
-  for(size_t k=0;k<n.parts.size();++k)if(chosen<0?int(k)==focus:n.parts[k].level==chosen)RenderMesh(cmd,n.parts[k].mesh,illustrated_gpu,c,3,{1,1,1,1},line);
+  RenderMesh(cmd,n.ground,illustrated_gpu,c,3,{back,back,back,frame.opacity},line);
+  for(size_t k=0;k<n.parts.size();++k)if(chosen<0?int(k)==focus:n.parts[k].level==chosen)RenderMesh(cmd,n.parts[k].mesh,illustrated_gpu,c,3,{1,1,1,frame.opacity},line);
   callback_ms=std::chrono::duration<double,std::milli>(Clock::now()-start).count();return;
  }
  auto cmd=state->CommandBuffer;const auto& active=area->layers[active_layer];float low=active.anchor,high=low;for(const auto& l:area->layers)if(std::abs(l.anchor-active.anchor)<=6){low=std::min(low,l.low);high=std::max(high,l.high);}draw_calls=0;
@@ -84,6 +84,7 @@ void Callback(const ImDrawList*,const ImDrawCmd* command){auto start=Clock::now(
 } // anonymous
 
 bool Illustrated(){return area&&bool(area->illustrated);}
+bool Shows(const std::string& region){return area&&area->region==region;}
 // Levels are counted from 1, the lowest; 0 is Auto.
 int LevelCount(){return Illustrated()?int(area->illustrated->levels.size()):0;}
 std::array<int,3> LevelColour(int level){return level>0&&level<=LevelCount()?area->illustrated->levels[level-1]:std::array<int,3>{128,128,128};}

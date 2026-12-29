@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (triggers). See build/CHANGES.txt.
 #pragma once
 union SDL_Event;
 struct ImFont;
@@ -10,6 +11,7 @@ bool Enabled();
 int ShortcutMode();
 bool UsesControllerGlyphs();
 void OpenFromMenu();
+void Triggers(unsigned char out,unsigned char in); // how far LT and RT are pulled; before MappedPad
 void MappedPad(unsigned rising,unsigned char lx,unsigned char ly,unsigned char rx=128,unsigned char ry=128,unsigned held=0);
 void Tick();
 bool HandleEvent(const SDL_Event& event);

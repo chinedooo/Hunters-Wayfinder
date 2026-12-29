@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (levels). See build/CHANGES.txt.
+// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (levels, lamp marks, no frame). See build/CHANGES.txt.
 #pragma once
 
 #include "bbport_atlas_style.h"
 #include "bbport_map_art.h"
+#include "world_map.h"
 #include "imgui.h"
 #include <algorithm>
 #include <array>
@@ -45,24 +46,22 @@ inline void IllustratedPickupSymbol(ImDrawList* draw, ImVec2 center, float radiu
     }
 }
 
-// Fixed, non-canvas map key in the reserved right artwork gutter.
+// The key beside the map, without a frame. near_part: 1 beside an area, 0 beside the world map, which only has lamps.
 inline void IllustratedLegend(ImDrawList* draw, ImFont* font,
                         const BbAtlasStyle::Layout& layout, float scale,
-                        bool controller) {
+                        bool controller, float near_part = 1.0f) {
     if (!draw) return;
     if (!font) font = ImGui::GetFont();
     if (scale <= 0.0f) scale = layout.scale;
 
-    constexpr float panel_x = 1084.0f;
-    constexpr float panel_y = 120.0f;
-    constexpr float panel_w = 168.0f;
-    constexpr float panel_h = 520.0f;
-    const ImU32 ink = IM_COL32(20, 22, 21, 248);
-    const ImU32 border = IM_COL32(153, 133, 94, 220);
-    const ImU32 rule = IM_COL32(153, 133, 94, 95);
-    const ImU32 paper = IM_COL32(224, 218, 202, 255);
-    const ImU32 muted = IM_COL32(174, 169, 155, 255);
-    const ImU32 dim = IM_COL32(130, 128, 118, 255);
+    constexpr float panel_x = 1078.0f;
+    constexpr float panel_w = 180.0f;
+    const auto faded = [&](ImU32 colour) { return BbWorld::Fade(colour, near_part); };
+    const ImU32 white = IM_COL32(224, 218, 202, 255);
+    const ImU32 rule = faded(IM_COL32(153, 133, 94, 95));
+    const ImU32 paper = faded(white);
+    const ImU32 muted = faded(IM_COL32(174, 169, 155, 255));
+    const ImU32 dim = faded(IM_COL32(146, 143, 131, 255));
 
     auto point = [&](float x, float y) {
         const auto p = layout.At(x, y);
@@ -75,64 +74,31 @@ inline void IllustratedLegend(ImDrawList* draw, ImFont* font,
     };
     auto text = [&](const char* value, float x, float y, float size,
                     ImU32 color) {
-        draw->AddText(font, size * scale, point(x, y), color, value);
+        BbWorld::Text(draw, font, size * scale, point(x, y), color, value, 1.0f, scale);
     };
 
-    const auto panel = rect(panel_x, panel_y, panel_w, panel_h);
-    draw->AddRectFilled(panel.first, panel.second, ink, 4.0f * scale);
-    draw->AddRect(panel.first, panel.second, border, 4.0f * scale,
-                  ImDrawFlags_RoundCornersAll, 0.9f * scale);
-    draw->AddRectFilled(point(panel_x + 1, panel_y + 1),
-                        point(panel_x + panel_w - 1, panel_y + 3),
-                        IM_COL32(205, 177, 120, 170));
-    draw->PushClipRect(point(panel_x + 1, panel_y + 1),
-                       point(panel_x + panel_w - 1, panel_y + panel_h - 1),
-                       true);
+    constexpr float icon_x = panel_x + 26, text_x = panel_x + 48;
+    BbMapArt::DrawIcon(draw, "lamp-lit", point(icon_x, 146), 42.0f * scale);
+    text("Lamp", text_x, 137, 15.5f, white);
+    BbMapArt::DrawIcon(draw, "lamp-boss", point(icon_x, 187), 42.0f * scale);
+    text("Boss Lamp", text_x, 178, 15.5f, white);
+    if (near_part <= 0.0f) return;
 
-    constexpr float title_x = panel_x + 13;
-    constexpr float title_y = panel_y + 12;
-    constexpr float title_size = 16.0f;
-    const float key_width = font->CalcTextSizeA(title_size * scale, FLT_MAX,
-                                                0.0f, "KEY").x;
-    float symbols_size = 9.5f;
-    const float symbols_width = font->CalcTextSizeA(symbols_size * scale,
-                                                     FLT_MAX, 0.0f,
-                                                     "MAP SYMBOLS").x;
-    const float symbols_x = title_x + key_width / scale + 12.0f;
-    const float available = panel_x + panel_w - 13.0f - symbols_x;
-    if (symbols_width > available * scale && symbols_width > 0.0f)
-        symbols_size *= std::max(0.0f, available * scale) / symbols_width;
-    text("KEY", title_x, title_y, title_size, paper);
-    text("MAP SYMBOLS", symbols_x, panel_y + 15, symbols_size, muted);
-    draw->AddLine(point(panel_x + 12, panel_y + 40),
-                  point(panel_x + panel_w - 12, panel_y + 40), rule,
-                  0.75f * scale);
-
-    text("NAVIGATION", panel_x + 12, panel_y + 50, 10.0f, muted);
     struct NavEntry {
         const char* icon;
         const char* label;
     };
     constexpr NavEntry navigation[] = {
-        {"lamp", "Lamp"},
         {"ladder", "Ladder"},
         {"gate", "Gate / door"},
         {"talk", "NPC"},
     };
-    constexpr float nav_start_y = panel_y + 72;
-    constexpr float nav_row_h = 29.0f;
-    for (int i = 0; i < 4; ++i) {
-        const float y = nav_start_y + i * nav_row_h;
-        const ImVec2 icon = point(panel_x + 25, y + 11);
-        BbMapArt::DrawIcon(draw, navigation[i].icon, icon, 21.0f * scale,
-                           0.0f, IM_COL32(211, 201, 177, 245));
-        text(navigation[i].label, panel_x + 45, y + 3, 12.5f, paper);
+    for (int i = 0; i < 3; ++i) {
+        const float y = 233.0f + i * 32.0f;
+        BbMapArt::DrawIcon(draw, navigation[i].icon, point(icon_x, y), 25.0f * scale,
+                           0.0f, faded(IM_COL32(226, 216, 192, 255)));
+        text(navigation[i].label, text_x, y - 8, 13.5f, paper);
     }
-
-    draw->AddLine(point(panel_x + 12, panel_y + 194),
-                  point(panel_x + panel_w - 12, panel_y + 194), rule,
-                  0.75f * scale);
-    text("PICKUPS", panel_x + 12, panel_y + 204, 10.0f, muted);
     struct Pickup {
         const char* label;
         ImU32 color;
@@ -144,26 +110,20 @@ inline void IllustratedLegend(ImDrawList* draw, ImFont* font,
         {"Equipment", IM_COL32(93, 172, 242, 255), 2},
         {"Coldblood", IM_COL32(235, 193, 79, 255), 3},
     };
-    constexpr float pickup_start_y = panel_y + 225;
-    constexpr float pickup_row_h = 27.0f;
     for (int i = 0; i < 4; ++i) {
-        const ImVec2 center = point(panel_x + 25,
-                                    pickup_start_y + i * pickup_row_h + 8);
-        const float r = 4.5f * scale;
-        IllustratedPickupSymbol(draw, center, r, pickups[i].color, pickups[i].shape);
-        text(pickups[i].label, panel_x + 45,
-             pickup_start_y + i * pickup_row_h + 1, 12.5f, paper);
+        const float y = 340.0f + i * 28.0f;
+        draw->AddCircleFilled(point(icon_x, y), 7.0f * scale, faded(IM_COL32(12, 13, 14, 190)), 20);
+        IllustratedPickupSymbol(draw, point(icon_x, y), 4.8f * scale, faded(pickups[i].color), pickups[i].shape);
+        text(pickups[i].label, text_x, y - 8, 13.5f, paper);
     }
 
-    draw->AddLine(point(panel_x + 12, panel_y + 343),
-                  point(panel_x + panel_w - 12, panel_y + 343), rule,
-                  0.75f * scale);
-    text("LEVELS", panel_x + 12, panel_y + 353, 10.0f, muted);
+    constexpr float level_y = 474.0f;
+    text("Levels", panel_x + 14, level_y, 13.5f, paper);
 
     // Auto, then every level of this area from the lowest to the highest, each in its own colour.
-    constexpr float control_x = panel_x + 12;
-    constexpr float control_y = panel_y + 374;
-    constexpr float control_w = panel_w - 24;
+    constexpr float control_x = panel_x + 14;
+    constexpr float control_y = level_y + 23;
+    constexpr float control_w = panel_w - 26;
     constexpr float control_h = 28;
     constexpr float gap = 2;
     constexpr float auto_w = 38;
@@ -190,11 +150,11 @@ inline void IllustratedLegend(ImDrawList* draw, ImFont* font,
             const bool back = chosen && !active && !hovered;   // as on the map, the others step back
             const int part = back ? 40 : 100;
             fill = IM_COL32(c[0] * part / 100, c[1] * part / 100, c[2] * part / 100, 255);
-            color = back ? muted : (c[0] * 3 + c[1] * 6 + c[2] > 1050 ? IM_COL32(20, 18, 16, 255) : paper);
+            color = back ? muted : (c[0] * 3 + c[1] * 6 + c[2] > 1050 ? faded(IM_COL32(20, 18, 16, 255)) : paper);
         }
-        draw->AddRectFilled(bounds.first, bounds.second, fill, 2.0f * scale);
+        draw->AddRectFilled(bounds.first, bounds.second, faded(fill), 2.0f * scale);
         draw->AddRect(bounds.first, bounds.second,
-                      active ? IM_COL32(236, 208, 146, 255) : rule,
+                      active ? faded(IM_COL32(236, 208, 146, 255)) : rule,
                       2.0f * scale, ImDrawFlags_RoundCornersAll,
                       (active ? 1.6f : 0.75f) * scale);
         char label[8] = "Auto";
@@ -202,20 +162,18 @@ inline void IllustratedLegend(ImDrawList* draw, ImFont* font,
         const float size = i ? 12.5f : 10.5f;
         const float label_width = font->CalcTextSizeA(size * scale, FLT_MAX,
                                                        0.0f, label).x;
-        text(label, x + (w - label_width / scale) * .5f, control_y + (i ? 6 : 7), size, color);
+        draw->AddText(font, size * scale, point(x + (w - label_width / scale) * .5f, control_y + (i ? 6 : 7)), color, label);
         if (i && i == player)   // the level the hunter stands on
             draw->AddTriangleFilled(point(x + w * .5f - 4, control_y + control_h + 7),
                                     point(x + w * .5f + 4, control_y + control_h + 7),
                                     point(x + w * .5f, control_y + control_h + 2), paper);
-        if (hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) BbMapStatic::ChooseLevel(i);
+        if (hovered && near_part > .5f && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) BbMapStatic::ChooseLevel(i);
     }
     char line[64] = "1 is the lowest level.";
     if (player) std::snprintf(line, sizeof line, "You are on level %d.", player);
-    text(line, panel_x + 12, panel_y + 415, 9.5f, player ? paper : dim);
-    text("Lighter floors are higher.", panel_x + 12, panel_y + 434, 9.5f, muted);
-    text("Steps mark stairs and ramps.", panel_x + 12, panel_y + 448, 9.5f,
-         muted);
-    text(controller ? "D-pad left/right: change level" : "Left/right arrow: change level", panel_x + 12, panel_y + 470,
-         9.5f, dim);
-    draw->PopClipRect();
+    text(line, panel_x + 14, control_y + 42, 10.5f, player ? paper : dim);
+    text("Lighter floors are higher.", panel_x + 14, control_y + 60, 10.5f, muted);
+    text("Steps mark stairs and ramps.", panel_x + 14, control_y + 76, 10.5f, muted);
+    text(controller ? "D-pad left/right: change level" : "Left/right arrow: change level", panel_x + 14, control_y + 98,
+         10.5f, dim);
 }

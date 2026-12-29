@@ -171,11 +171,11 @@ bool TurnSoon() {
     return true;
 }
 bool Captures() { return ready.load(std::memory_order_acquire) && Map::Open(); }
-struct Reading { uint32_t buttons; uint8_t axis[4]; bool toggle; };
+struct Reading { uint32_t buttons; uint8_t axis[6]; bool toggle; };        // axis: both sticks, then LT and RT
 struct { SRWLOCK lock = SRWLOCK_INIT; Reading list[64]; unsigned count; } kept;
 // Leaving a reading out must not lose a short press, or the moment the sticks are let go: only one like the last takes its place.
 void Keep(Reading r) {
-    const auto still = [](const Reading &x) { for (uint8_t v : x.axis) if (v < 105 || v > 151) return false; return true; };
+    const auto still = [](const Reading &x) { return std::all_of(x.axis, x.axis + 4, [](uint8_t v) { return v >= 105 && v <= 151; }); };
     AcquireSRWLockExclusive(&kept.lock);
     if (kept.count) { const Reading &last = kept.list[kept.count - 1]; if (kept.count == 64 || (last.buttons == r.buttons && still(last) == still(r) && !r.toggle)) { r.toggle |= last.toggle; --kept.count; } }
     kept.list[kept.count++] = r; ReleaseSRWLockExclusive(&kept.lock);
@@ -253,9 +253,10 @@ void Route(PadData *p) {
     static uint32_t passed;
     const bool before = Captures(), tap = ViewTap(p, before);
     const uint32_t raw = p->buttons; uint32_t out = 0;
-    if (before) Keep({raw, {p->axis[0], p->axis[1], p->axis[2], p->axis[3]}, tap});
-    else if (TurnSoon()) { WorkOff(false); out = Map::Pad(raw, p->axis, tap); ReleaseSRWLockExclusive(&turn); }
-    else { Keep({raw, {p->axis[0], p->axis[1], p->axis[2], p->axis[3]}, tap}); out = raw & passed; }       // no new press for the game yet
+    const Reading now{raw, {p->axis[0], p->axis[1], p->axis[2], p->axis[3], p->trigger[0], p->trigger[1]}, tap};
+    if (before) Keep(now);
+    else if (TurnSoon()) { WorkOff(false); out = Map::Pad(raw, now.axis, tap); ReleaseSRWLockExclusive(&turn); }
+    else { Keep(now); out = raw & passed; }       // no new press for the game yet
     passed = out;
     if (before || Captures()) {
         release.buttons |= raw;

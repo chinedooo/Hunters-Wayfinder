@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (lamp marks, world map). See build/CHANGES.txt.
 #include "bbport_map_art.h"
 #include "bbport_map_static.h"
 #include "bbport_atlas_paths.h"
@@ -33,6 +34,9 @@ struct Texture {
 };
 
 Texture background, icons, parchment, menu_icon;
+// Each half the size of the one before, so that a picture shown small stays smooth: the world map's sheet, and the icons for the lamp marks.
+Texture world[3], small_icons[2], world_dark;
+std::vector<bool> world_floor;
 bool ready = false;
 int next_texture_id = 1000000;
 
@@ -75,6 +79,31 @@ bool LoadTexture(const std::filesystem::path& path, Texture& out) {
     }
 }
 
+// Half the width and height; every texel is the mean of four, weighed by how opaque they are.
+bool Halve(const Texture& from, Texture& to) {
+    if (!from.data || from.width < 2 || from.height < 2) return false;
+    auto texture = std::unique_ptr<ImTextureData>(new (std::nothrow) ImTextureData());
+    if (!texture) return false;
+    const int w = from.width / 2, h = from.height / 2;
+    texture->Create(ImTextureFormat_RGBA32, w, h);
+    const auto* source = reinterpret_cast<const unsigned char*>(from.data->GetPixels());
+    auto* out = reinterpret_cast<unsigned char*>(texture->GetPixels());
+    const size_t row = size_t(from.width) * 4;
+    for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x, out += 4) {
+        const unsigned char* p = source + size_t(y) * 2 * row + size_t(x) * 8;
+        const unsigned char* q[4] = {p, p + 4, p + row, p + row + 4};
+        const int a = q[0][3] + q[1][3] + q[2][3] + q[3][3];
+        for (int k = 0; k < 3; ++k)
+            out[k] = a ? static_cast<unsigned char>((q[0][k] * q[0][3] + q[1][k] * q[1][3] + q[2][k] * q[2][3] + q[3][k] * q[3][3] + a / 2) / a) : p[k];
+        out[3] = static_cast<unsigned char>((a + 2) / 4);
+    }
+    texture->UseColors = true;
+    texture->UniqueID = next_texture_id++;
+    ImGui::RegisterUserTexture(texture.get());
+    to.data = texture.release(); to.width = w; to.height = h;
+    return true;
+}
+
 std::filesystem::path ArtDirectory() {
     const auto maps=BbAtlasPath("BB_MAP_DIR","navigation-map/maps");
     return BbAtlasPath("BB_MAP_ART_DIR",maps.parent_path()/"art");
@@ -97,7 +126,7 @@ void ForgetTexture(Texture& texture) {
 int IconIndex(const char* name) {
     static constexpr const char* names[] = {
         "lamp", "ladder", "talk", "gate", "player", "compass",
-        "X", "Y", "B", "LS", "LB", "RB"
+        "X", "Y", "B", "LS", "LB", "RB", "lamp-lit", "lamp-boss"
     };
     if (!name) return -1;
     for (int i = 0; i < int(std::size(names)); ++i)
@@ -126,6 +155,13 @@ bool Init() {
     }
     ready = true;
     LoadTexture(dir/"menu.bbra",menu_icon);
+    if (Halve(icons, small_icons[0])) Halve(small_icons[0], small_icons[1]);
+    if (LoadTexture(dir / "world.bbra", world[0]) && Halve(world[0], world[1]) && Halve(world[1], world[2])) {
+        const auto* pixels = reinterpret_cast<const unsigned char*>(world[2].data->GetPixels());
+        world_floor.resize(size_t(world[2].width) * world[2].height);
+        for (size_t i = 0; i < world_floor.size(); ++i) world_floor[i] = pixels[i * 4 + 3] > 90;
+    }
+    LoadTexture(dir / "world-dark.bbra", world_dark);
     return true;
 }
 
@@ -136,10 +172,35 @@ void Shutdown() {
     ForgetTexture(icons);
     ForgetTexture(parchment);
     ForgetTexture(menu_icon);
+    ForgetTexture(world_dark);
+    for (auto& t : world) ForgetTexture(t);
+    for (auto& t : small_icons) ForgetTexture(t);
+    world_floor.clear();
     ready = background.data && icons.data && parchment.data;
 }
 
 bool IsReady() { return ready; }
+bool WorldReady() { return ready && !world_floor.empty(); }
+bool WorldFloor(float u, float v) {
+    if (world_floor.empty() || !(u >= 0 && u < 1 && v >= 0 && v < 1)) return false;
+    return world_floor[size_t(v * world[2].height) * world[2].width + size_t(u * world[2].width)];
+}
+void DrawWorld(ImDrawList* draw, const ImVec2 p[4], ImVec2 uv0, ImVec2 uv1, float texels, float alpha) {
+    const int a = int(std::clamp(alpha, 0.f, 1.f) * 255 + .5f);
+    if (!draw || !WorldReady() || a < 1) return;
+    const float level = std::clamp(std::log2(std::max(texels, 1.f)) - .25f, 0.f, 2.f);
+    const int fine = std::min(int(level), 1);
+    const float mix = level - fine;                    // between two sizes both are drawn, the smaller one over the other
+    const auto quad = [&](const Texture& t, int opacity) {
+        if (opacity > 0) draw->AddImageQuad(t.data->GetTexRef(), p[0], p[1], p[2], p[3], uv0, ImVec2(uv1.x, uv0.y), uv1, ImVec2(uv0.x, uv1.y), IM_COL32(255, 255, 255, opacity));
+    };
+    if (mix < .99f) quad(world[fine], a);
+    quad(world[fine + 1], mix < .99f ? int(a * mix) : a);
+}
+void DrawWorldShade(ImDrawList* draw, const ImVec2 p[4], ImVec2 uv0, ImVec2 uv1, float alpha) {
+    if (!draw || !world_dark.data) return;
+    draw->AddImageQuad(world_dark.data->GetTexRef(), p[0], p[1], p[2], p[3], uv0, ImVec2(uv1.x, uv0.y), uv1, ImVec2(uv0.x, uv1.y), IM_COL32(255, 255, 255, int(std::clamp(alpha, 0.f, 1.f) * 255 + .5f)));
+}
 void DrawMenuIcon(ImDrawList* draw,ImVec2 center,float size,ImU32 tint) {
     if(!draw)return;
     const ImVec2 a(center.x-size*.5f,center.y-size*.5f),b(center.x+size*.5f,center.y+size*.5f);
@@ -194,7 +255,9 @@ void DrawIcon(ImDrawList* draw, const char* name, ImVec2 center, float size,
     const ImVec2 p1 = Rotate(ImVec2(center.x+half, center.y-half),center,c,s);
     const ImVec2 p2 = Rotate(ImVec2(center.x+half, center.y+half),center,c,s);
     const ImVec2 p3 = Rotate(ImVec2(center.x-half, center.y+half),center,c,s);
-    draw->AddImageQuad(icons.data->GetTexRef(),p0,p1,p2,p3,uv0,ImVec2(uv1.x,uv0.y),uv1,ImVec2(uv0.x,uv1.y),tint);
+    // The glowing lamp marks have fine lines: drawn small, they come from a smaller copy.
+    const int smaller = index >= 12 && small_icons[1].data ? std::clamp(int(std::log2(kIconCell / size) + .35f), 0, 2) : 0;
+    draw->AddImageQuad((smaller ? small_icons[smaller - 1] : icons).data->GetTexRef(),p0,p1,p2,p3,uv0,ImVec2(uv1.x,uv0.y),uv1,ImVec2(uv0.x,uv1.y),tint);
 }
 
 void DrawFloorTriangle(ImDrawList* draw, const ImVec2 screen[3],

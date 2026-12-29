@@ -94,9 +94,10 @@ bool Event(const void *sdl_event) {
     Publish();
     return used;
 }
-uint32_t Pad(uint32_t buttons, const uint8_t axis[4], bool toggle) {
+uint32_t Pad(uint32_t buttons, const uint8_t axis[6], bool toggle) {
     if (settings) return 0;
     if (toggle) Toggle();
+    BbMap::Triggers(axis[4], axis[5]);
     const uint32_t left = BbAtlasMenu::RoutePad(buttons, axis[0], axis[1], axis[2], axis[3]);
     Publish();
     return left;
