@@ -1,4 +1,4 @@
-Hunter's Wayfinder for Lantern Engine (first called Hunter's Atlas for Lantern Engine), 2026-12-29. GPL-2.0-or-later. Written with an AI (Claude, by Anthropic).
+Hunter's Wayfinder for Lantern Engine (first called Hunter's Atlas for Lantern Engine), 2026-12-29. GPL-2.0-or-later.
 
 compact, atlas2 and native are MikeTat1988's files from https://github.com/MikeTat1988/HuntersAtlas (folder "source", taken in December 2026).
 Thirteen of them were changed, and each says so at its top; compact\world_map.h, compact\map_filter.h and compact\lamp_travel.h are new. turning-view.patch holds every change: "patch -R -p1" in the
