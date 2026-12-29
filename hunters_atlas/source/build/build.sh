@@ -8,7 +8,7 @@
 S=..; O=obj; N=$S/native; G=$N/gpu/third_party/imgui; rm -rf "$O"; mkdir -p "$O"
 F="-std=c++23 -O2 -DNDEBUG -DNOMINMAX -DWIN32_LEAN_AND_MEAN -Iinc -I$VULKAN -I$JSON -I$S/compact -I$S/atlas2 -I$N/gpu/shim -I$N/src -I$G -I$G/backends"
 c() { "$@" -o "$O/$(basename "$f" | sed 's/\.[a-z]*$//').o" || echo "failed: $f"; }
-f=$S/lantern/lantern.cpp; c g++ -std=c++20 -O2 -Wall -Wextra -Wno-attributes -Wno-cast-function-type -I"$RESHADE" -c $f &
+f=$S/lantern/lantern.cpp; c g++ -std=c++20 -O2 -Wall -Wextra -Wno-attributes -Wno-cast-function-type -Iinc -I"$RESHADE" -c $f &
 f=$S/lantern/map.cpp; c g++ $F -Wall -Wextra -Wno-missing-field-initializers -c $f &
 f=$S/compact/vector_backend.cpp; c g++ $F -DIMGUI_IMPL_VULKAN_NO_PROTOTYPES -c $f &
 f=sha256.c; c gcc -O2 -c $f &

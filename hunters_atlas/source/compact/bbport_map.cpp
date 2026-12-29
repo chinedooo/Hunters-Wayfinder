@@ -287,6 +287,7 @@ void Recenter() {
     selected_destination=-1;cursor_u=cursor_v=.5f;cursor_active=cursor_on=false;zoom_at_pointer=false;
     const int current=CurrentArea();
     if(current<0||place<0||!BbWorld::Ready()){Start();return;}
+    if(const int home=BbWorld::PlaceOf(areas[current].id,location.x,location.z);home>=0&&!BbWorld::places[home].seen){follow=true;fly_home=false;zoom_to=BbWorld::kWhole*MapUiScale();return;}
     if(place==BbWorld::PlaceOf(areas[current].id,location.x,location.z)){follow=true;zoom_to=kNear*MapUiScale();}
     else if(!fly_home&&place>=0){fly_home=true;follow=false;const auto from=BbWorld::places[place].Out(cx,cz);flight={0,from.x,from.y,zoom};}
 }
@@ -398,7 +399,7 @@ void Init() {
     }catch(const std::exception& e){atlas_error=e.what();}
     LoadNameCatalog();
     BbMapFeatures::Init(directory);
-    BbWorld::Init(directory);
+    BbWorld::Init(directory);BbFinds::Load(directory);
     std::printf("Map: %zu areas, %s toggles, enabled=%d\n",areas.size(),key_names[keyboard],enabled);
     controller_chord.SetEnabled(enabled && chord==2);
 }
@@ -751,7 +752,7 @@ void Draw() {
     if(near_text>0)centered(title,BbAtlasStyle::Layout::title_top,BbAtlasStyle::Layout::title_size,BbAtlasStyle::Layout::title_min,BbAtlasStyle::Layout::title_width,BbAtlasStyle::Layout::title_region_h,BbWorld::Fade(paper,near_text));
     draw->AddLine(at(320,BbAtlasStyle::Layout::header_rule),at(960,BbAtlasStyle::Layout::header_rule),rule,.8f*scale);
     for(float x:{336.f,640.f,944.f})ornament(x,BbAtlasStyle::Layout::header_rule,x==640?5.f:3.f,rule);
-    if(far_text>0&&place>=0)centered(BbWorld::places[place].name,BbAtlasStyle::Layout::subtitle_top,BbAtlasStyle::Layout::subtitle_size,BbAtlasStyle::Layout::subtitle_min,BbAtlasStyle::Layout::subtitle_width,BbAtlasStyle::Layout::subtitle_region_h,BbWorld::Fade(muted,far_text));
+    if(far_text>0&&place>=0)centered(home>=0&&!BbWorld::places[home].seen?"You have not found the map of this area yet":BbWorld::places[place].name,BbAtlasStyle::Layout::subtitle_top,BbAtlasStyle::Layout::subtitle_size,BbAtlasStyle::Layout::subtitle_min,BbAtlasStyle::Layout::subtitle_width,BbAtlasStyle::Layout::subtitle_region_h,BbWorld::Fade(muted,far_text));
     if(!subtitle.empty()&&near_text>0)centered(subtitle,BbAtlasStyle::Layout::subtitle_top,BbAtlasStyle::Layout::subtitle_size,BbAtlasStyle::Layout::subtitle_min,BbAtlasStyle::Layout::subtitle_width,BbAtlasStyle::Layout::subtitle_region_h,BbWorld::Fade(muted,near_text));
     const bool illustrated=BbMapStatic::Illustrated();
     const auto canvas=layout.Canvas();
@@ -781,6 +782,9 @@ void Draw() {
     const float farthest=world_ready?std::min({(canvas_size.x-60*scale)/(whole.x1-whole.x0),(canvas_size.y-56*scale)/(whole.z1-whole.z0),.66f*scale}):.15f*scale;
     const float wheel=!dialog_was_open&&hovered?ImGui::GetIO().MouseWheel:0,zoom_was=zoom;if(wheel)zoom_at_pointer=true;
     if(!dialog_was_open)MoveZoom(wheel,farthest,frame_time);
+    const bool home_unknown=world_ready&&home>=0&&!BbWorld::places[home].seen;
+    if(home_unknown&&(by_stick?cursor_active:hovered&&wheel))follow=false;
+    if(world_ready&&place>=0&&!BbWorld::places[place].seen){zoom=std::min(zoom,BbWorld::kWhole*scale);zoom_to=std::min(zoom_to,BbWorld::kWhole*scale);} // no map of it yet: only the whole world
     if(zoom!=zoom_was) {
         const float by=1/zoom_was-1/zoom;
         if(zoom_at_pointer){const auto d=unturned(pointer.x-canvas_center.x,pointer.y-canvas_center.y);follow=false;cx+=d.x*by;cz-=d.y*by;}
@@ -981,7 +985,7 @@ void Draw() {
             // Lamps are destinations across all displayed storeys. Filtering by
             // the player's floor hid Tomb of Oedon below Central Yharnam.
             if(!d.discovered||!BbFilter::On(BbWorld::Boss(d)?"boss_lamps":"lamps"))continue;
-            const int its=pictured?BbWorld::PlaceOf(d.area,d.x,d.z):-1;const bool front=here&&its==place;
+            const int its=pictured?BbWorld::PlaceOf(d.area,d.x,d.z):-1;if(its>=0&&!BbWorld::places[its].seen)continue;const bool front=here&&its==place;
             const bool under=here&&illustrated&&!BbMapStatic::PassageMarkerVisible(d.x,d.y,d.z); // beneath another floor: only the world map shows it
             const float shown=!pictured?(under?0.f:1.f):picture<1?(!here||under?0.f:front?1.f:marks):world+(front&&!under?(1-world)*BbWorld::places[its].front:0.f);
             if(shown<=0)continue;

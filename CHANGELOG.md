@@ -1,6 +1,14 @@
 # What each version added
 
+Up to 1.0 this was called "Hunter's Atlas for Lantern Engine". Each version has a tag, such as `v0.7`.
+
 The add-on by version, newest first. More detail is in `hunters_atlas/source/build/CHANGES.txt`.
+
+## 1.0, second download: Find the Maps
+
+- In this version an area's map is not opened by its lamp. It lies somewhere in the area, off the main path, and glows purple. There are 16 to find.
+- Taking a map saves the game. The find is kept in the save, in a record the game itself does not use.
+- Beating an area's main boss also opens its map, so an old save keeps the areas it has finished.
 
 ## 1.0: Safer lamp travel
 

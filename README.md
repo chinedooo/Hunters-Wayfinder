@@ -1,37 +1,145 @@
-# Hunter's Atlas for Lantern Engine
+# Hunter's Wayfinder
 
-**[Hunter's Atlas](https://github.com/MikeTat1988/HuntersAtlas) was made by MikeTat1988.** This folder is an add-on that puts his map into current versions of Lantern Engine. It is not an official version, and problems with it should not be reported to him.
+A full map for Bloodborne on PC. Lantern Engine is the first version supported.
 
-The rest of this repository is his, unchanged apart from a note at the top of the main README. What each version added is in [CHANGELOG.md](CHANGELOG.md); every version also has a tag (`lantern-v...`).
+**Based on [Hunter's Atlas](https://github.com/MikeTat1988/HuntersAtlas) by MikeTat1988.** This add-on puts his map into current versions of Lantern Engine and adds a view that turns the map to match the way your hunter is facing.
 
-## What is in here
+The maps are included and redrawn: every level has its own colour, stairs and ramps are marked, and places you can't reach are gone. Zoom out, and they join into one world map.
 
-| Folder | What it is |
-| --- | --- |
-| `hunters_atlas` | The maps, pictures and settings, and in `source` the code |
-| `hunters_atlas/source/lantern` | New: the ReShade add-on that runs the map in Lantern Engine |
-| `hunters_atlas/source/compact`, `atlas2`, `native` | MikeTat1988's code with our changes. Each changed file says so at its top |
-| `hunters_atlas/source/build` | The build script, the detailed notes and a patch with every change to his files |
-| `hunters_atlas_lantern` | What ReShade loads, with instructions in `READ ME FIRST.txt` |
+![The world map](images/world-map.jpg)
 
-The built add-on, `hunters_atlas.addon64`, is not in the repository. Build it with `hunters_atlas/source/build/build.sh` (GCC, MinGW-w64) and put it into `hunters_atlas_lantern`.
+## Two versions: pick one
+
+- **Hunters-Wayfinder-for-Lantern-1.0**: an area shows on the map once you have lit one of its lamps
+- **Hunters-Wayfinder-for-Lantern-1.0-Find-the-Maps**: each area's map lies somewhere in the area, off the main path, and glows purple. Find it and press A to take it, and the game saves. Until then the area is only a dark smudge. If you beat the area's main boss first, its map opens too
+
+Everything else is the same in both. In this repository, the second version is the first one plus the files in [`find-the-maps`](find-the-maps).
+
+## What it does
+
+- Opens the full map with the **Back** button, **M**, or a **Map** tile in the pause menu
+- Shows your position and direction, lamps, ladders and gates
+- **Gates:** a red padlock marks the ones that are still closed, a green open padlock the ones you have opened
+- **Filter list:** tick what you want to see. Lamps, boss lamps, bosses, NPCs, hostile hunters, Chime Maidens (in Yahar'gul), enemies with one-time drops, weapons and attire, keys and badges, runes, blood gems, bloodstones, Insight, Coldblood, vials and bullets, consumables, ritual materials, notes, gates and ladders. Items you have picked up disappear by themselves, and so do the Chime Maidens you kill, until you rest or die
+- **World map:** zoom out and the area flows into a map of the whole world. Places where you have not lit a lamp yet are only dark, blurry smudges without names. Arrows show where passages lead. Point at an unlocked place and zoom in to open it
+- **Turning view:** press **X** to put the way your hunter faces at the top. Names and icons stay upright, and the compass marks north
+- **Cursor:** move it with the left stick onto anything on the map to see what it is
+- **Levels:** each area has two to five, and lighter floors are higher. The map follows the level you are on, or pick one with left and right on the D-pad
+- Stays out of the way: Back and M don't open the map over menus, shops or cutscenes
+- Uses the game's own menu sounds and title font, read from your copy of the game
+- Works in SDR and HDR
+
+**Lamp travel is optional and off by default.** You can only turn it on or off in the Hunter's Dream, so it's a choice you make before you set out. When it's on, point at any lamp you have lit, press A and confirm. You also wake up there if you die. It doesn't work during boss fights, while enemies are after you, or to a lamp where a hostile hunter is waiting.
+
+The map changes no game files. It only reads the game's memory, with two exceptions that call the game's own functions: lamp travel, and taking a map in the Find the Maps version, which is noted in your save.
+
+## Pictures
+
+**Central Yharnam**
+
+![Central Yharnam](images/central-yharnam.jpg)
+
+**Forbidden Woods**
+
+![Forbidden Woods](images/forbidden-woods.jpg)
+
+**Filter list**
+
+![Filter list](images/filter-list.jpg)
+
+**Levels**
+
+![Levels](images/levels.jpg)
+
+**Open and closed gates**
+
+![Open and closed gates](images/gates.jpg)
+
+**Cursor**
+
+![Cursor](images/cursor.jpg)
+
+**Turning view**
+
+![Turning view](images/turning-view.jpg)
+
+**Chime Maidens**
+
+![Chime Maidens](images/chime-maidens.jpg)
+
+**Lamp travel**
+
+![Lamp travel](images/lamp-travel.jpg)
 
 ## You need
 
 - Bloodborne 1.09 (CUSA00207)
-- Lantern Engine. Made and tested on 0.9.44-beta.1
+- Lantern Engine, in a folder whose path has no spaces. Made and tested on 0.9.44-beta.1; other versions are untested
 - [ReShade 6.9.1 with full add-on support](https://reshade.me)
 - Offline play. This was not made or tested for online play
 
+## Install
+
+Close the game and the launcher first.
+
+1. Copy `hunters_atlas` and `hunters_atlas_lantern` into your Lantern Engine folder. For Find the Maps, copy what is inside `find-the-maps` over them.
+1. Build `hunters_atlas.addon64` (see [Building](#building)) and put it into `hunters_atlas_lantern`. The ready-made zips already contain it.
+1. Open the ReShade setup file with 7-Zip instead of running it, and copy **ReShade64.dll** into **hunters_atlas_lantern**.
+1. Double-click **Copy Extra variables line.cmd** in that folder. It tells you if something is missing and copies the line you need, with your own folder in it.
+1. In Lantern Engine, go to Settings > Diagnostics > Log, capture and extra variables. Paste the line into **Extra variables** and play.
+
+The line looks like this, all in one line, with your own Lantern Engine folder instead of C:\LanternEngine:
+
+```
+VK_INSTANCE_LAYERS=VK_LAYER_reshade VK_ADD_LAYER_PATH=C:\LanternEngine\hunters_atlas_lantern RESHADE_BASE_PATH_OVERRIDE=C:\LanternEngine\hunters_atlas_lantern
+```
+
+**To remove it:** clear the Extra variables line, then delete the two folders.
+
+## Controls
+
+- **Back** or **M**: open or close the map. Hold Back for Gestures
+- **Left stick** or mouse: point at something to see its name
+- **Right stick** or mouse drag: move the map
+- **LT / RT**, mouse wheel or - and +: zoom. All the way out is the world map
+- **Y** or Home: centre on you
+- **D-pad up / down** or the up and down arrow keys: move in the filter list. **A**, Enter or a click ticks or unticks
+- **Lamp travel**: in the Hunter's Dream, go up past the top of the filter list to "Lamp travel" and press A, or click it
+- **D-pad left / right** or the left and right arrow keys: step through Auto and the levels of the area, where 1 is the lowest. Auto follows the level you are on
+- **X** or R: switch between north up and your hunter's direction up
+- **B** or Esc: close
+
+## Known limits
+
+- Lamps and items added or moved by other mods may be missing from the map or in the wrong place
+- NPCs are marked at every place they can be. The map does not know where they are in your story
+- After you open a page of the pause menu (Inventory, Gear, System), the Map tile is gone until you open the pause menu again
+- In the pause menu, use the Map tile: Back and M only open the map while you are playing. If one of the game's menus opens while the map is up, the map closes
+- A Lantern Engine update could stop the map from working until this is updated
+- If the map doesn't open, look in hunters_atlas\hunters_atlas.log
+- If the game doesn't start, clear the Extra variables line
+
+## Building
+
+The built add-on is not kept in this repository. Run `hunters_atlas/source/build/build.sh` with GCC (MinGW-w64, 64-bit); the top of the script lists the headers it needs. The files and folders still carry the name of the original, `hunters_atlas`.
+
+- `hunters_atlas/source/lantern`: the ReShade add-on that runs the map in Lantern Engine
+- `hunters_atlas/source/compact`, `atlas2` and `native`: MikeTat1988's code with our changes. Each changed file says so at its top
+- `hunters_atlas/source/build`: the build script, detailed notes and a patch with every change to his files
+
+[What each version added](CHANGELOG.md)
+
 ## Credits
 
-- **MikeTat1988 and contributors**: [Hunter's Atlas](https://github.com/MikeTat1988/HuntersAtlas), the maps, the art and the code
+- **MikeTat1988 and contributors**: made [Hunter's Atlas](https://github.com/MikeTat1988/HuntersAtlas): the maps, the art and the code
 - **Filipe Ramos (u/Dibilowas)**: the "Bloodborne World Map", which the look of the redrawn maps and the layout of the world map are modelled on
-- **Supermedo and contributors**: [bbport](https://github.com/Supermedo/bloodborne_pc)
+- **Supermedo and contributors**: [bbport](https://github.com/Supermedo/bloodborne_pc), the port Hunter's Atlas was first made for
 - **Awaken**: [Lantern Engine](https://github.com/Awakenchan/LanternEngine)
 - **crosire**: [ReShade](https://reshade.me)
 - **Omar Cornut and contributors**: [Dear ImGui](https://github.com/ocornut/imgui)
 
-**AI disclosure:** the add-on, the changes to the map, the redrawn maps and these texts were made with an AI (Claude, by Anthropic).
+MikeTat1988 also has a [complete Lantern edition of Hunter's Atlas](https://github.com/MikeTat1988/HuntersAtlas), built on Lantern 0.9.37.
 
-**Licence:** the code is GPL-2.0-or-later, see [LICENSE](../LICENSE). The maps and pictures are MikeTat1988's.
+**AI disclosure:** the Lantern add-on, the turning view, the cursor, the level control, the filter list, the lamp travel switch, the padlocks on gates, the maps to find, the redrawn maps, the world map, the fixes and this page were made with an AI (Claude, by Anthropic).
+
+**Licence:** the code is GPL-2.0-or-later, see [LICENSE](LICENSE). The maps and pictures are MikeTat1988's.

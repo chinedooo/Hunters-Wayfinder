@@ -1,0 +1,229 @@
+{
+ "schema": 1,
+ "maps": [
+  {
+   "place": "m24_01",
+   "name": "Central Yharnam",
+   "flag": 52410971,
+   "block": 402718720,
+   "pos": [
+    -200.81,
+    -30.95,
+    24.3
+   ],
+   "boss_flags": [
+    12411800
+   ]
+  },
+  {
+   "place": "m24_00",
+   "name": "Cathedral Ward",
+   "flag": 52400971,
+   "block": 402653184,
+   "pos": [
+    90.9,
+    -21.59,
+    59.91
+   ],
+   "boss_flags": [
+    12401800
+   ]
+  },
+  {
+   "place": "m23_00",
+   "name": "Old Yharnam",
+   "flag": 52300971,
+   "block": 385875968,
+   "pos": [
+    41.99,
+    -82.62,
+    -75.7
+   ],
+   "boss_flags": [
+    12301800
+   ]
+  },
+  {
+   "place": "m22_00",
+   "name": "Hemwick Charnel Lane",
+   "flag": 52200971,
+   "block": 369098752,
+   "pos": [
+    -269.81,
+    -9.97,
+    550.24
+   ],
+   "boss_flags": [
+    12201800
+   ]
+  },
+  {
+   "place": "m27_00",
+   "name": "Forbidden Woods",
+   "flag": 52700971,
+   "block": 452984832,
+   "pos": [
+    -288.14,
+    -97.92,
+    323.68
+   ],
+   "boss_flags": [
+    12701800
+   ]
+  },
+  {
+   "place": "m32_00",
+   "name": "Byrgenwerth",
+   "flag": 53200971,
+   "block": 536870912,
+   "pos": [
+    -453.02,
+    -183.3,
+    403.31
+   ],
+   "boss_flags": [
+    13201800
+   ]
+  },
+  {
+   "place": "lecture",
+   "name": "Lecture Building",
+   "flag": 53200972,
+   "block": 536870912,
+   "pos": [
+    -438.81,
+    -176.95,
+    552.91
+   ],
+   "boss_flags": [
+    12601800
+   ]
+  },
+  {
+   "place": "m28_00",
+   "name": "Yahar'gul, Unseen Village",
+   "flag": 52800971,
+   "block": 469762048,
+   "pos": [
+    325.83,
+    -64.69,
+    31.01
+   ],
+   "boss_flags": [
+    12801800
+   ]
+  },
+  {
+   "place": "m28_00",
+   "name": "Yahar'gul, Unseen Village",
+   "flag": 52800972,
+   "block": 469762048,
+   "pos": [
+    292.3,
+    -126.07,
+    -70.3
+   ],
+   "boss_flags": [
+    12801800
+   ]
+  },
+  {
+   "place": "m24_02",
+   "name": "Upper Cathedral Ward",
+   "flag": 52420971,
+   "block": 402784256,
+   "pos": [
+    -109.98,
+    59.17,
+    293.82
+   ],
+   "boss_flags": [
+    12421800
+   ]
+  },
+  {
+   "place": "m25_00",
+   "name": "Forsaken Castle Cainhurst",
+   "flag": 52500971,
+   "block": 419430400,
+   "pos": [
+    120.75,
+    50.31,
+    -236.66
+   ],
+   "boss_flags": [
+    12501800
+   ]
+  },
+  {
+   "place": "m33_00",
+   "name": "Nightmare Frontier",
+   "flag": 53300971,
+   "block": 553648128,
+   "pos": [
+    116.41,
+    1495.67,
+    -99.85
+   ],
+   "boss_flags": [
+    13301800
+   ]
+  },
+  {
+   "place": "m26_00",
+   "name": "Nightmare of Mensis",
+   "flag": 52600971,
+   "block": 436207616,
+   "pos": [
+    141.56,
+    1019.99,
+    3.15
+   ],
+   "boss_flags": [
+    12601800
+   ]
+  },
+  {
+   "place": "m34_00",
+   "name": "Hunter's Nightmare",
+   "flag": 53400971,
+   "block": 570425344,
+   "pos": [
+    -519.28,
+    1504.55,
+    -407.27
+   ],
+   "boss_flags": [
+    13401800
+   ]
+  },
+  {
+   "place": "m35_00",
+   "name": "Research Hall",
+   "flag": 53500971,
+   "block": 587202560,
+   "pos": [
+    -351.7,
+    1583.43,
+    -778.0
+   ],
+   "boss_flags": [
+    13501800
+   ]
+  },
+  {
+   "place": "m36_00",
+   "name": "Fishing Hamlet",
+   "flag": 53600971,
+   "block": 603979776,
+   "pos": [
+    -683.8,
+    1596.0,
+    -785.5
+   ],
+   "boss_flags": [
+    13601800
+   ]
+  }
+ ]
+}

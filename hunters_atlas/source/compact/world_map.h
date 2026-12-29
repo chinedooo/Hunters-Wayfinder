@@ -4,6 +4,7 @@
 // Yharnam; a place that does not touch Yharnam has an offset of its own.
 // Every place also has a turn, so that the world map stands the way Yharnam's streets run, with Yahar'gul at the top. Data: maps/world.json, pictures: art/world.bbra.
 #pragma once
+#include "map_finds.h"
 #include "bbport_map_art.h"
 #include "bbport_map_features.h"
 #include "imgui.h"
@@ -72,7 +73,7 @@ inline int PlaceOf(const std::string& area,float x,float z) {
         const float d=std::hypot(std::max({p.left-x,x-p.left-p.width,0.f}),std::max({z-p.top,p.top-p.height-z,0.f}));if(d<least){least=d;best=int(i);}}
     return best;
 }
-inline void Look(int here){for(auto& p:places)p.seen=false;for(const auto& d:BbMapFeatures::Destinations())if(d.discovered)if(const int i=PlaceOf(d.area,d.x,d.z);i>=0)places[i].seen=true;if(here>=0)places[here].seen=true;}
+inline void Look(int here){for(auto& p:places)p.seen=false;for(const auto& d:BbMapFeatures::Destinations())if(d.discovered)if(const int i=PlaceOf(d.area,d.x,d.z);i>=0)places[i].seen=true;if(here>=0)places[here].seen=true;for(auto& p:places)if(BbFinds::Hidden(p.id))p.seen=BbFinds::Have(p.id);}
 inline Box Bounds(){Box b{1e9f,1e9f,-1e9f,-1e9f};for(const auto& p:places){b.x0=std::min(b.x0,p.box.x0);b.x1=std::max(b.x1,p.box.x1);b.z1=std::max(b.z1,p.box.z1);b.z0=std::min(b.z0,p.box.z0);
     b.x0=std::min(b.x0,p.label_at.x-85);b.x1=std::max(b.x1,p.label_at.x+85);b.z0=std::min(b.z0,p.label_at.y-34);b.z1=std::max(b.z1,p.label_at.y+34);}return b.x0<b.x1?b:Box{-1,-1,1,1};}
 // The unlocked place whose floor is nearest to a spot, and that piece of floor. The one in front keeps it where two lie close together.

@@ -12,6 +12,9 @@ void Frame(bool covered);                                               // once 
 void Draw(void *commands, uint32_t width, uint32_t height);
 bool Event(const void *sdl_event);                                      // true: the map used it
 uint32_t Pad(uint32_t buttons, const uint8_t axis[6], bool toggle);     // axis: both sticks, then LT and RT. toggle: open or close the map. Returns the buttons left for the game
+struct Find { uint32_t flag, block; float x, y, z; const char *name, *place; uint32_t bosses[8]; int boss_count; };
+const Find *Finds(int *n);              // the maps that lie in the world; none in the edition that opens them at the lamps
+bool Hud(bool prompt, const char *found, float since);
 bool Shown();                                                           // the map or its tile in the pause menu is on the screen
 bool Open();                                                            // the map takes the controller and the keyboard
 bool WantsMouse();

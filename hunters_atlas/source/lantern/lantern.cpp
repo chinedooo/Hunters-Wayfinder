@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Hunter's Atlas for Lantern Engine: a ReShade add-on that puts MikeTat1988's map into the game.
 //  - map.cpp runs the map itself; this file gives it what it asks for: where the hunter is, the open menu, story flags, input, a picture;
-//  - it reads the game's memory and changes nothing in it, except for lamp travel, which uses the game's own functions when the player asks for it;
+//  - it reads the game's memory and changes nothing in it, except for lamp travel and the maps to find, which use the game's own functions;
 //  - the game's controller read is passed through the map, so the map's buttons do not reach the game while it is open.
 // The readers follow runtime_map.c, runtime_atlas_state.c and runtime_atlas_release.h of Hunter's Atlas (GPL-2.0-or-later).
 #include <windows.h>
@@ -23,6 +23,7 @@
 #include "font.h"
 #include "map.h"
 #include "vkmin.h"
+#include "zlib.h"
 using namespace reshade::api;
 #define SYSV __attribute__((sysv_abi))
 
@@ -227,6 +228,7 @@ void Depart() {                 // where the game reads its controller, on the g
     reinterpret_cast<SYSV void (*)(int32_t)>(image + 0x156d0e0)(1);
     reinterpret_cast<SYSV void (*)(int32_t, int32_t)>(image + 0x132e050)(0, trip.to.return_point);
 }
+#include "finds.h"
 int TripState() {
     if (trip_state == 2) {
         BbMapLocation l; const uint64_t t = GetTickCount64() - trip.since;
@@ -353,7 +355,7 @@ void Route(PadData *p) {
 }
 SYSV int32_t PadRead(int32_t handle, PadData *p) {
     const int32_t r = pad_read(handle, p);
-    if (!r && p && ready.load(std::memory_order_acquire)) { Route(p); Depart(); }
+    if (!r && p && ready.load(std::memory_order_acquire)) { Route(p); Depart(); FindWork(p->buttons); }
     return r;
 }
 // Lantern's scePadReadState, from its export table; then the game's own pointer to it is redirected.
@@ -652,12 +654,13 @@ void OnPresent(void *rs_queue, void *, const void *, const void *, uint32_t, con
         state = FAILED;
         if (!Vulkan(rs_queue) || !Picture()) { Show(false); return; }
         FindInLantern(); if (!HookSdl()) return;
+        { int n = 0; Map::Finds(&n); Say("maps to find: %d", n); if (n) if (const HANDLE h = CreateThread(nullptr, 0, LoadGlow, nullptr, 0, nullptr)) CloseHandle(h); }
         state = RUNNING; ready.store(true, std::memory_order_release); Say("running");
     }
     if (!pad_done && frame % 30 == 0) pad_done = HookPad();
     const bool menu = OverlayOpen(); if (!menu) HandLate(); { Turn t; WorkOff(menu); Map::Frame(menu); }
     Sounds(Captures(), menu);
-    const bool on = Map::Shown() && Draw();
+    find_busy = OverlayOpen() || Map::GameBusy(); const bool hud = Hud(), on = (Map::Shown() || hud) && Draw();
     static bool was = true; if (on || was) Show(on); 
     if (on != was) Say(on ? "shown" : "hidden");
     was = on;

@@ -1,6 +1,6 @@
-HUNTER'S ATLAS FOR LANTERN ENGINE 1.0
+HUNTER'S WAYFINDER FOR LANTERN ENGINE 1.0
 
-Hunter's Atlas was made by MikeTat1988. This puts his map into current versions of Lantern Engine as an add-on, with a view that turns
+Hunter's Wayfinder is based on Hunter's Atlas by MikeTat1988. It puts his map into current versions of Lantern Engine as an add-on, with a view that turns
 to the way your hunter faces. The maps are included. They were redrawn: every level has its own flat
 colour, stairs and ramps are marked, and places you cannot reach are gone. Zoom out for a map of the whole world.
 
@@ -56,6 +56,8 @@ GOOD TO KNOW
 IF THE MAP DOES NOT OPEN
   Look in hunters_atlas\hunters_atlas.log. It names any missing file. If there is no log, ReShade did not start: check steps 2 to 4.
   If the game does not start any more, clear the Extra variables line. That switches everything here off.
+
+The files and folders still carry the name of the original, hunters_atlas.
 
 REMOVE  clear the Extra variables line, then delete hunters_atlas and hunters_atlas_lantern.
 
