@@ -2,6 +2,13 @@
 
 The add-on by version, newest first. More detail is in `hunters_atlas/source/build/CHANGES.txt`.
 
+## 0.5: Maps that line up with the game
+
+- Floors now reach the real walls and ledges. Before, they stopped up to about a metre short, which made the hunter's marker look off the map.
+- Floors that are not connected on foot stay apart, even where one can drop down.
+- Rooms that do not exist were removed, such as a rough stand-in in Yahar'gul.
+- The small line under the title is hidden when it would only repeat the title.
+
 ## 0.4: Redrawn maps with clear levels
 
 - All 16 areas are drawn anew: flat colours, straight walls, real curves in the woods, and lines across stairs and ramps.

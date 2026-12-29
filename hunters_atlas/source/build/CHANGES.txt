@@ -20,6 +20,7 @@ Changes to the map
   no longer used on the floors, so forest-atlas.bbra and urban-atlas.bbra are not included.
 - Moving the map with the right stick: about three times as fast at 1440p, and the same share of the screen at every size. A slight push is still slow.
 - An area name that is too long for its line is now shrunk to fit and centred (Byrgenwerth).
+- The line under the title ("Near" and the closest lamp) is left out when it would only repeat the title.
 - Closing the game while an area was still loading left it running unseen, for ever. The loading jobs are now never waited for at the very end.
 
 Changes to the map files (maps-baked, from Hunters-Atlas-3.1-Lantern.zip)
@@ -28,8 +29,14 @@ Changes to the map files (maps-baked, from Hunters-Atlas-3.1-Lantern.zip)
   come from the game's own data.
   Floor the hunter cannot reach was taken out: treetops, roofs, water far below, planes outside the walls. What counts as reachable was worked out from the
   game's own path data (.nva, .nvmhktbnd), its solid ground, and where its lamps, pickups, ladders, gates, characters and enemies stand.
+  That path data is made for the enemies and stops short of walls and ledges, so every floor was then widened over the game's own collision (.hkxbhd,
+  .hkxbdt) up to the walls, drops and steep slopes that stop the hunter, by 2.5 m at most.
+  Floors that lie side by side but are not connected on foot, like a ramp and the ground below its bank, stay apart: the gap or the edge between them is
+  always drawn. Where one can only drop down, the map does not show a way.
+  Also taken out: a rough stand-in in Yahar'gul for the start of Cathedral Ward, and floors that the game's walls close off on every side and that
+  no item, door, ladder or lift leads to.
   Straight walls are straight with sharp corners; natural edges and round rooms keep their curves. Floors of about the same height were joined into two to
-  five levels. Stairs and ramps have lines across. Every lamp, pickup, ladder, gate, character and enemy that stood on the floor before still does.
+  five levels. Stairs, ramps and slopes have lines across. Every lamp, pickup, ladder, gate, character and enemy that stood on the floor before still does.
 - base.a3z keeps only the height of each level, and the hatch files were left out: maps with illustrated floors never draw them.
 - The checksums (manifest.json, atlas2-index.json) were renewed; the one of the index is in lantern.cpp.
 - The files in maps are unchanged, and so are the pictures left in art. art\native-font.ttf is not included: the font is read from your copy of the game.

@@ -591,7 +591,7 @@ void OnDeviceGone(void *d) {
 void Environment() {
     const auto set = [](const char *n, const std::string &v) { _putenv_s(n, v.c_str()); };
     set("BB_ATLAS_ENABLED", "1"); set("BB_ATLAS2_ENABLED", "1"); set("BB_ATLAS2_ASYNC_LOAD", "1");
-    set("BB_ATLAS2_INDEX_SHA256", "8f176f48b5f8e5a09376be048db627510b9387afbf0cce84fd8c5eb51c28fd4b");
+    set("BB_ATLAS2_INDEX_SHA256", "97690a4275c56fea3f1a378d53cb756906f3bc3265d2ac22c59667e4afddb745");
     set("BB_ATLAS2_DIR", dir + "\\maps-baked"); set("BB_MAP_DIR", Data("maps")); set("BB_MAP_ART_DIR", Data("art")); set("BB_MAP_CATALOG", Data("maps") + "\\catalog.json");
     set("BB_MAP_CONFIG", dir + "\\config\\settings.ini");
     set("BB_MAP_TRAVEL_ENABLED", "0"); set("BB_MAP_ITEMS_ENABLED", "1"); set("BB_MAP_FOG_ENABLED", "0"); set("BB_MAP_NPC_MODE", "new_dialogue");

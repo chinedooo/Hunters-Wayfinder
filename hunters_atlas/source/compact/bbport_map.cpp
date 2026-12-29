@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (turning view, footer, compass and level control). See build/CHANGES.txt.
+// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (turning view, footer, compass, level control and place line). See build/CHANGES.txt.
 #include "bbport_map.h"
 #include "illustrated_legend.h"
 namespace BbMapStatic {bool Illustrated();bool PassageMarkerVisible(float,float,float);}
@@ -224,6 +224,16 @@ std::string LocationTitle(const Area& a) {
         for(const auto& t:region.triangles)if(InTriangle(t,location.x,location.z))return region.name;
     return a.name;
 }
+// the same words in any order: "Forsaken Castle Cainhurst" repeats "Forsaken Cainhurst Castle"
+bool SamePlace(const std::string& a,const std::string& b) {
+    const auto words=[](const std::string& s) {
+        std::vector<std::string> out(1);
+        for(const unsigned char c:s)if(c==' '){if(!out.back().empty())out.emplace_back();}else out.back().push_back(c<128?static_cast<char>(std::tolower(c)):static_cast<char>(c));
+        if(out.back().empty())out.pop_back();
+        std::sort(out.begin(),out.end());return out;
+    };
+    return words(a)==words(b);
+}
 std::string LocationSubtitle(const Area& a) {
     const auto title=LocationTitle(a);
     for(const auto& region:a.named_regions)if(region.name!=title&&location.y>=region.min_y-1&&location.y<=region.max_y+2)
@@ -235,7 +245,7 @@ std::string LocationSubtitle(const Area& a) {
         if(horizontal>landmark.max_horizontal||dy>landmark.max_vertical)continue;
         const float distance=std::hypot(horizontal,dy);if(distance<best){best=distance;nearest=&landmark;}
     }
-    return nearest?nearest->prefix+nearest->name:std::string{};
+    return nearest&&!SamePlace(nearest->name,title)?nearest->prefix+nearest->name:std::string{};
 }
 float MapUiScale() {
     const auto size=ImGui::GetIO().DisplaySize;

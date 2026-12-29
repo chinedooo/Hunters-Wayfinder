@@ -1,9 +1,9 @@
 diff -ru a/compact/bbport_map.cpp b/compact/bbport_map.cpp
---- a/compact/bbport_map.cpp	2026-12-28 20:43:33.376335500 -0500
-+++ b/compact/bbport_map.cpp	2026-12-28 20:43:54.817437100 -0500
+--- a/compact/bbport_map.cpp	2026-12-28 22:22:58.175020200 -0500
++++ b/compact/bbport_map.cpp	2026-12-28 22:22:58.409918800 -0500
 @@ -1,4 +1,5 @@
  // SPDX-License-Identifier: GPL-2.0-or-later
-+// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (turning view, footer, compass and level control). See build/CHANGES.txt.
++// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (turning view, footer, compass, level control and place line). See build/CHANGES.txt.
  #include "bbport_map.h"
  #include "illustrated_legend.h"
  namespace BbMapStatic {bool Illustrated();bool PassageMarkerVisible(float,float,float);}
@@ -35,7 +35,33 @@ diff -ru a/compact/bbport_map.cpp b/compact/bbport_map.cpp
          // Atomic replacement on Windows. Only this feature's settings are touched.
  #ifdef _WIN32
          if (!MoveFileExW(temp.c_str(),config.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH))throw std::runtime_error("settings replacement failed");
-@@ -245,17 +251,20 @@
+@@ -218,6 +224,16 @@
+         for(const auto& t:region.triangles)if(InTriangle(t,location.x,location.z))return region.name;
+     return a.name;
+ }
++// the same words in any order: "Forsaken Castle Cainhurst" repeats "Forsaken Cainhurst Castle"
++bool SamePlace(const std::string& a,const std::string& b) {
++    const auto words=[](const std::string& s) {
++        std::vector<std::string> out(1);
++        for(const unsigned char c:s)if(c==' '){if(!out.back().empty())out.emplace_back();}else out.back().push_back(c<128?static_cast<char>(std::tolower(c)):static_cast<char>(c));
++        if(out.back().empty())out.pop_back();
++        std::sort(out.begin(),out.end());return out;
++    };
++    return words(a)==words(b);
++}
+ std::string LocationSubtitle(const Area& a) {
+     const auto title=LocationTitle(a);
+     for(const auto& region:a.named_regions)if(region.name!=title&&location.y>=region.min_y-1&&location.y<=region.max_y+2)
+@@ -229,7 +245,7 @@
+         if(horizontal>landmark.max_horizontal||dy>landmark.max_vertical)continue;
+         const float distance=std::hypot(horizontal,dy);if(distance<best){best=distance;nearest=&landmark;}
+     }
+-    return nearest?nearest->prefix+nearest->name:std::string{};
++    return nearest&&!SamePlace(nearest->name,title)?nearest->prefix+nearest->name:std::string{};
+ }
+ float MapUiScale() {
+     const auto size=ImGui::GetIO().DisplaySize;
+@@ -245,17 +261,20 @@
      follow=false;
  }
  void Recenter() {
@@ -59,7 +85,7 @@ diff -ru a/compact/bbport_map.cpp b/compact/bbport_map.cpp
      if(open){runtime_map_location(&location);Recenter();preview_active=false;preview_area=-1;}
  }
  int AutoLayerV1(const Area& a) {
-@@ -313,7 +322,8 @@
+@@ -313,7 +332,8 @@
          const auto key=line.substr(0,eq);int value=std::atoi(line.c_str()+eq+1);
          if(key=="enabled")enabled=value!=0;
          if(key=="keyboard")keyboard=std::clamp(value,0,2);
@@ -69,7 +95,7 @@ diff -ru a/compact/bbport_map.cpp b/compact/bbport_map.cpp
      }
      if(const char* forced=std::getenv("BB_ATLAS_ENABLED"))enabled=std::atoi(forced)!=0;
      try {
-@@ -342,7 +352,12 @@
+@@ -342,7 +362,12 @@
      if(!open)return;
      if(!pad_armed){if(!held&&std::abs(int(lx)-128)<24&&std::abs(int(ly)-128)<24&&std::abs(int(rx)-128)<24&&std::abs(int(ry)-128)<24)pad_armed=true;else return;}
      if(travel_dialog<0 && (rising&0x1000u))Recenter();
@@ -83,7 +109,7 @@ diff -ru a/compact/bbport_map.cpp b/compact/bbport_map.cpp
      if((held&0xc00u)!=0xc00u && (rising&0xc00u)==0x400u)cycle_request=-1;
      if((held&0xc00u)!=0xc00u && (rising&0xc00u)==0x800u)cycle_request=1;
      if((rising&0x300u)==0x100u)zoom_request=-1;
-@@ -546,6 +561,9 @@
+@@ -546,6 +571,9 @@
          if(open && (e.key.key==SDLK_MINUS || e.key.key==SDLK_KP_MINUS)){zoom=std::max(.15f*MapUiScale(),zoom/1.25f);return true;}
          if(open && (e.key.key==SDLK_EQUALS || e.key.key==SDLK_KP_PLUS)){zoom=std::min(25.f*MapUiScale(),zoom*1.25f);return true;}
          if(open && e.key.key==SDLK_HOME){Recenter();return true;}
@@ -93,7 +119,7 @@ diff -ru a/compact/bbport_map.cpp b/compact/bbport_map.cpp
          if(open && e.key.key==SDLK_H){elevation_shading=!elevation_shading;return true;}
      }
      // Actual mapped controller input is routed once at runtime_pad's logical
-@@ -583,7 +601,7 @@
+@@ -583,7 +611,7 @@
      const bool cancel_dialog=back_request.exchange(false);
      if(cancel_dialog && travel_dialog<0){Close();return;}
      const bool confirm=confirm_request.exchange(false),dialog_was_open=travel_dialog>=0;
@@ -102,7 +128,7 @@ diff -ru a/compact/bbport_map.cpp b/compact/bbport_map.cpp
      if(!dialog_was_open){if(zoom_step)zoom_repeat=SDL_GetTicks();else if(zoom_held&&SDL_GetTicks()-zoom_repeat>=180){zoom_step=zoom_held;zoom_repeat=SDL_GetTicks();}if(zoom_step)zoom=std::clamp(zoom*(zoom_step>0?1.25f:.8f),.15f*MapUiScale(),25.f*MapUiScale());}
      const int direction=cycle_request.exchange(0);
      const auto& destinations=BbMapFeatures::Destinations();
-@@ -603,6 +621,14 @@
+@@ -603,6 +631,14 @@
          if(current!=selected){selected=current;follow=true;if(current>=0)zoom=9.0f*MapUiScale();}
          if(current>=0 && follow){cx=location.x;cz=location.z;Load(areas[current]);}
      }
@@ -117,7 +143,7 @@ diff -ru a/compact/bbport_map.cpp b/compact/bbport_map.cpp
      auto* vp=ImGui::GetMainViewport();const float scale=MapUiScale();
      ImGui::SetNextWindowPos(vp->Pos);ImGui::SetNextWindowSize(vp->Size);
      ImGui::SetNextWindowBgAlpha(1.0f);
-@@ -638,6 +664,7 @@
+@@ -638,6 +674,7 @@
          };
          auto bounds=glyphBounds(size);
          if(bounds.second-bounds.first>region_height*scale){size*=region_height*scale/(bounds.second-bounds.first);bounds=glyphBounds(size);extent=font->CalcTextSizeA(size,FLT_MAX,0,text.c_str());}
@@ -125,7 +151,7 @@ diff -ru a/compact/bbport_map.cpp b/compact/bbport_map.cpp
          const float glyph_top=bounds.first;
          const float top=layout.y+visible_top*scale;
          if(extent.x>limit){size=std::min(minimum*.8f,region_height*.5f)*scale;draw->PushClipRect(at((1280-max_width)*.5f,visible_top-2),at((1280+max_width)*.5f,visible_top+region_height),true);draw->AddText(font,size,ImVec2(layout.x+(1280*scale-limit)*.5f,top),color,text.c_str(),nullptr,limit);draw->PopClipRect();}
-@@ -656,14 +683,33 @@
+@@ -656,14 +693,33 @@
      const bool hovered=ImGui::IsItemHovered();const ImVec2 canvas_center(origin.x+canvas_size.x*.5f,origin.y+canvas_size.y*.5f);
      if(ImGui::IsMouseClicked(ImGuiMouseButton_Left))map_dragged=false;
      if(hovered&&ImGui::IsMouseDragging(ImGuiMouseButton_Left))map_dragged=true;
@@ -165,7 +191,7 @@ diff -ru a/compact/bbport_map.cpp b/compact/bbport_map.cpp
      auto outline=[&](const std::vector<Point>& ring,ImU32 color,float width){for(size_t i=0;i<ring.size();++i){const auto a=ring[i],b=ring[(i+1)%ring.size()];if(visible(std::min(a.x,b.x),std::min(a.z,b.z),std::max(a.x,b.x),std::max(a.z,b.z)))draw->AddLine(project(a.x,a.z),project(b.x,b.z),color,width);}};
      if(!available){const char* message=location.valid?"Map data is not available for this location":"Your position is unavailable while loading or outside a supported area";const ImVec2 extent=font->CalcTextSizeA(20*scale,FLT_MAX,0,message);draw->AddText(font,20*scale,ImVec2(canvas_center.x-extent.x*.5f,canvas_center.y-10*scale),muted,message);}
      else {
-@@ -774,9 +820,9 @@
+@@ -774,9 +830,9 @@
              const float wall=std::clamp(zoom*.13f,2.5f*scale,5.0f*scale);for(const auto& w:layer.walls)if(visible(std::min(w.a.x,w.b.x),std::min(w.a.z,w.b.z),std::max(w.a.x,w.b.x),std::max(w.a.z,w.b.z)))draw->AddLine(project(w.a.x,w.a.z),project(w.b.x,w.b.z),IM_COL32(15,18,19,255),wall);
          }
          }
@@ -177,7 +203,7 @@ diff -ru a/compact/bbport_map.cpp b/compact/bbport_map.cpp
          for(size_t i=0;i<destinations.size();++i) {
              const auto& d=destinations[i];if(d.area!=a.id)continue;
              // Lamps are destinations across all displayed storeys. Filtering by
-@@ -785,7 +831,8 @@
+@@ -785,7 +841,8 @@
              if(illustrated&&!BbMapStatic::PassageMarkerVisible(d.x,d.y,d.z))continue;
              const auto p=project(d.x,d.z);if(p.x<origin.x||p.y<origin.y||p.x>origin.x+canvas_size.x||p.y>origin.y+canvas_size.y)continue;
              drawn_lamps.push_back({{"name",d.name},{"available",d.available},{"x",p.x},{"y",p.y}});
@@ -187,7 +213,7 @@ diff -ru a/compact/bbport_map.cpp b/compact/bbport_map.cpp
              if(d.available&&(selected_destination==int(i)||pointer_near))draw->AddCircle(p,20*scale,IM_COL32(233,206,143,220),32,1.5f*scale);
              BbMapArt::DrawIcon(draw,"lamp",p,32*scale,0,d.available?IM_COL32_WHITE:IM_COL32(100,100,100,125));
              if((pointer_near || (confirm&&selected_destination==int(i)))&&!dialog_was_open&&(UsesControllerGlyphs()||hovered||confirm)) {
-@@ -800,10 +847,28 @@
+@@ -800,10 +857,28 @@
              const auto p=project(pickup.x,pickup.z);if(p.x<origin.x||p.y<origin.y||p.x>origin.x+canvas_size.x||p.y>origin.y+canvas_size.y)continue;
              const ImU32 color=pickup.category=="healing"?IM_COL32(230,81,76,255):pickup.category=="insight"?IM_COL32(189,121,234,255):pickup.category=="equipment"?IM_COL32(93,172,242,255):IM_COL32(235,193,79,255);
              draw->AddCircleFilled(p,4.1f*scale,IM_COL32(20,22,24,255),12);if(illustrated)IllustratedPickupSymbol(draw,p,3.f*scale,color,pickup.category=="healing"?0:pickup.category=="insight"?1:pickup.category=="equipment"?2:3);else draw->AddCircleFilled(p,3.f*scale,color,12);
@@ -219,7 +245,7 @@ diff -ru a/compact/bbport_map.cpp b/compact/bbport_map.cpp
      }
      // Restore the same background texture at all four edges. Matching UVs
      // preserve the painting; nonoverlapping corner wedges avoid dark seams.
-@@ -814,7 +879,8 @@
+@@ -814,7 +889,8 @@
          draw->AddLine(at(x-2,145),at(x-2,621),IM_COL32(112,107,91,35),.5f*scale);
          ornament(x,123,3,IM_COL32(154,144,119,95));ornament(x,643,3,IM_COL32(154,144,119,95));
      }
@@ -229,7 +255,7 @@ diff -ru a/compact/bbport_map.cpp b/compact/bbport_map.cpp
      // Stack keys in the right artwork gutter, aligned to the material key.
      if(available&&!illustrated){
          constexpr float x=BbAtlasStyle::Layout::key_x;
-@@ -882,16 +948,33 @@
+@@ -882,16 +958,33 @@
      }
      if(!travel_message.empty())draw->AddText(font,14*scale,at(175,634),paper,travel_message.c_str());
      if(!BbMapFeatures::Error().empty())draw->AddText(font,12*scale,at(175,614),muted,BbMapFeatures::Error().c_str());
@@ -265,7 +291,7 @@ diff -ru a/compact/bbport_map.cpp b/compact/bbport_map.cpp
      controls.push_back({"Recenter",controller?(ps?"Triangle":"Y"):"Home",controller&&!ps?"Y":nullptr,3});
      if(BbMapFeatures::TravelEnabled())controls.push_back({"Travel",controller?(ps?(cancel_cross?"Circle":"Cross"):(cancel_cross?"B":"A")):"Click",nullptr,4});
      controls.push_back({"Back",controller?(ps?(cancel_cross?"Cross":"Circle"):(cancel_cross?"A":"B")):"Esc",controller&&!ps&&!cancel_cross?"B":nullptr,5});
-@@ -907,12 +990,13 @@
+@@ -907,12 +1000,13 @@
              if(c.action==1)cycle_request=ImGui::GetIO().MousePos.x>box.x+box.w*.5f?1:-1;
              if(c.action==2)zoom=std::clamp(zoom*(ImGui::GetIO().MousePos.x>box.x+box.w*.5f?1.25f:.8f),.15f*scale,25.f*scale);
              if(c.action==3)Recenter();
@@ -281,8 +307,8 @@ diff -ru a/compact/bbport_map.cpp b/compact/bbport_map.cpp
          ImGui::PopID();
          if(c.icon)BbMapArt::DrawIcon(draw,c.icon,ImVec2(px+12*scale,box.y+17*scale),24*scale);
 diff -ru a/compact/illustrated_draw.h b/compact/illustrated_draw.h
---- a/compact/illustrated_draw.h	2026-12-28 20:43:33.357334800 -0500
-+++ b/compact/illustrated_draw.h	2026-12-28 20:43:54.819437500 -0500
+--- a/compact/illustrated_draw.h	2026-12-28 22:22:58.170020800 -0500
++++ b/compact/illustrated_draw.h	2026-12-28 22:22:58.410920100 -0500
 @@ -1,55 +1,37 @@
  // SPDX-License-Identifier: GPL-2.0-or-later
 -// Precompiled mesh decoding only. All surface union, clipping and strokes are offline.
@@ -365,8 +391,8 @@ diff -ru a/compact/illustrated_draw.h b/compact/illustrated_draw.h
 + if(f&&n.focus!=f->low&&n.focus!=f->high)n.focus=f->low;
  }
 diff -ru a/compact/illustrated_legend.h b/compact/illustrated_legend.h
---- a/compact/illustrated_legend.h	2026-12-28 20:43:33.381335400 -0500
-+++ b/compact/illustrated_legend.h	2026-12-28 20:43:54.820438700 -0500
+--- a/compact/illustrated_legend.h	2026-12-28 22:22:58.186019300 -0500
++++ b/compact/illustrated_legend.h	2026-12-28 22:22:58.411917700 -0500
 @@ -1,15 +1,24 @@
  // SPDX-License-Identifier: GPL-2.0-or-later
 +// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (levels). See build/CHANGES.txt.
@@ -498,8 +524,8 @@ diff -ru a/compact/illustrated_legend.h b/compact/illustrated_legend.h
      draw->PopClipRect();
  }
 diff -ru a/compact/map_vector.cpp b/compact/map_vector.cpp
---- a/compact/map_vector.cpp	2026-12-28 20:43:33.363334700 -0500
-+++ b/compact/map_vector.cpp	2026-12-28 20:43:54.816437100 -0500
+--- a/compact/map_vector.cpp	2026-12-28 22:22:58.192021600 -0500
++++ b/compact/map_vector.cpp	2026-12-28 22:22:58.412923100 -0500
 @@ -1,4 +1,5 @@
  // SPDX-License-Identifier: GPL-2.0-or-later
 +// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (turning view; coloured levels; loading jobs are never waited for at exit). See build/CHANGES.txt.
@@ -635,8 +661,8 @@ diff -ru a/compact/map_vector.cpp b/compact/map_vector.cpp
  } // namespace
  void BbAtlasVectorReleaseGpu(){BbMapStatic::ReleaseGpu();}
 diff -ru a/compact/vector.vert b/compact/vector.vert
---- a/compact/vector.vert	2026-12-28 20:43:33.377335400 -0500
-+++ b/compact/vector.vert	2026-12-28 20:43:54.818438200 -0500
+--- a/compact/vector.vert	2026-12-28 22:22:58.169021300 -0500
++++ b/compact/vector.vert	2026-12-28 22:22:58.412923100 -0500
 @@ -1,25 +1,23 @@
  #version 450
 +// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (the turn push constant, coloured levels). See build/CHANGES.txt.
@@ -672,8 +698,8 @@ diff -ru a/compact/vector.vert b/compact/vector.vert
    outColour=vec4(p.paint.rgb,alpha*colour.a);outUV=vec2(0.5);
   } else if(p.data.w>0.5) {
 diff -ru a/compact/vector_backend.cpp b/compact/vector_backend.cpp
---- a/compact/vector_backend.cpp	2026-12-28 20:43:33.371334800 -0500
-+++ b/compact/vector_backend.cpp	2026-12-28 20:43:54.819437500 -0500
+--- a/compact/vector_backend.cpp	2026-12-28 22:22:58.181020000 -0500
++++ b/compact/vector_backend.cpp	2026-12-28 22:22:58.413924700 -0500
 @@ -1,3 +1,4 @@
 +// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (room for the turn push constant). See build/CHANGES.txt.
  // dear imgui: Renderer Backend for Vulkan
@@ -689,15 +715,15 @@ diff -ru a/compact/vector_backend.cpp b/compact/vector_backend.cpp
    if(vkCreatePipelineLayout(v->Device,&ci,v->Allocator,&atlas_layout)!=VK_SUCCESS)return false;
    VkShaderModuleCreateInfo si{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};si.codeSize=sizeof(atlas_vector_shader);si.pCode=atlas_vector_shader;VkShaderModule module;
 diff -ru a/compact/vector_shader.h b/compact/vector_shader.h
---- a/compact/vector_shader.h	2026-12-28 20:43:33.365334500 -0500
-+++ b/compact/vector_shader.h	2026-12-28 20:43:54.817437100 -0500
+--- a/compact/vector_shader.h	2026-12-28 22:22:58.168020600 -0500
++++ b/compact/vector_shader.h	2026-12-28 22:22:58.413924700 -0500
 @@ -1 +1,2 @@
 -static const uint32_t atlas_vector_shader[] = {119734787,65536,851979,286,0,131089,1,393227,1,1280527431,1685353262,808793134,0,196622,0,1,720911,0,4,1852399981,0,11,40,45,46,135,280,196611,2,450,655364,1197427783,1279741775,1885560645,1953718128,1600482425,1701734764,1919509599,1769235301,25974,524292,1197427783,1279741775,1852399429,1685417059,1768185701,1952671090,6649449,262149,4,1852399981,0,327685,9,1785688688,1702126437,100,327685,11,1769172848,1852795252,0,327685,14,1936617283,1953390964,115,327686,14,0,2003134838,0,327686,14,1,1635017060,0,327686,14,2,1852399984,116,327686,14,3,1634886000,29549,196613,16,112,327685,40,1131705711,1970236527,114,262149,45,1433695599,86,327685,46,1769502049,1918986604,121,262149,55,1819438967,100,262149,66,1634693730,100,262149,90,1701734758,0,262149,100,1767993959,110,327685,133,1953720676,1701015137,0,262149,135,1869377379,29301,262149,166,1752198241,97,196613,208,116,262149,233,1684105331,101,393221,278,1348430951,1700164197,2019914866,0,393222,278,0,1348430951,1953067887,7237481,458758,278,1,1348430951,1953393007,1702521171,0,458758,278,2,1130327143,1148217708,1635021673,6644590,458758,278,3,1130327143,1147956341,1635021673,6644590,196613,280,0,262215,11,30,0,196679,14,2,327752,14,0,35,0,327752,14,1,35,16,327752,14,2,35,32,327752,14,3,35,48,262215,40,30,0,262215,45,30,1,262215,46,30,1,262215,135,30,2,196679,278,2,327752,278,0,11,0,327752,278,1,11,1,327752,278,2,11,3,327752,278,3,11,4,131091,2,196641,3,2,196630,6,32,262167,7,6,2,262176,8,7,7,262176,10,1,7,262203,10,11,1,262167,13,6,4,393246,14,13,13,13,13,262176,15,9,14,262203,15,16,9,262165,17,32,1,262187,17,18,0,262176,19,9,13,262187,17,28,1,262165,29,32,0,262187,29,30,3,262176,31,9,6,262187,6,34,1080033280,131092,35,262176,39,3,13,262203,39,40,3,262187,17,41,2,262176,44,3,7,262203,44,45,3,262203,10,46,1,262187,6,51,1075838976,262187,29,56,0,262176,57,1,6,262187,29,60,1,262176,65,7,6,262187,6,69,1050589266,262187,6,73,1043878380,262187,6,80,1049918177,262187,6,84,1040522936,262187,6,92,1095751225,262187,6,93,1117550412,327724,7,94,92,93,262187,6,97,1193995916,262187,6,101,1063675494,262187,6,102,1033476506,262187,6,106,1020054733,262167,110,6,3,262187,6,123,1024416809,262187,6,129,1069547520,262176,134,1,13,262203,134,135,1,262187,6,138,1056964608,262187,17,143,3,262187,29,144,2,262187,6,150,0,327724,7,201,138,138,262187,6,220,1008981770,262187,6,228,1065353216,262187,6,231,1060655596,262187,6,234,1122762752,262187,6,235,1123024896,262187,6,243,1082130432,262187,6,244,1073741824,393260,110,245,243,244,150,262187,6,247,1132396544,327724,7,271,150,150,327724,7,272,228,228,262172,277,6,60,393246,278,13,6,277,277,262176,279,3,278,262203,279,280,3,327734,2,4,0,3,131320,5,262203,8,9,7,262203,8,55,7,262203,65,66,7,262203,65,90,7,262203,65,100,7,262203,65,133,7,262203,65,140,7,262203,65,166,7,262203,65,172,7,262203,65,181,7,262203,65,208,7,262203,65,212,7,262203,65,233,7,262205,7,12,11,327745,19,20,16,18,262205,13,21,20,458831,7,22,21,21,0,1,327813,7,23,12,22,327745,19,24,16,18,262205,13,25,24,458831,7,26,25,25,2,3,327809,7,27,23,26,196670,9,27,393281,31,32,16,28,30,262205,6,33,32,327866,35,36,33,34,196855,38,0,262394,36,37,48,131320,37,327745,19,42,16,41,262205,13,43,42,196670,40,43,262205,7,47,46,196670,45,47,131321,38,131320,48,393281,31,49,16,28,30,262205,6,50,49,327866,35,52,50,51,196855,54,0,262394,52,53,126,131320,53,327745,57,58,11,56,262205,6,59,58,327745,57,61,11,60,262205,6,62,61,262271,6,63,62,327760,7,64,59,63,196670,55,64,327745,65,67,55,56,262205,6,68,67,327813,6,70,68,69,327745,65,71,55,60,262205,6,72,71,327813,6,74,72,73,393228,6,75,1,13,74,327809,6,76,70,75,393228,6,77,1,13,76,327745,65,78,55,60,262205,6,79,78,327813,6,81,79,80,327745,65,82,55,56,262205,6,83,82,327813,6,85,83,84,393228,6,86,1,13,85,327809,6,87,81,86,393228,6,88,1,13,87,327813,6,89,77,88,196670,66,89,262205,7,91,55,327828,6,95,91,94,393228,6,96,1,13,95,327813,6,98,96,97,393228,6,99,1,10,98,196670,90,99,262205,6,103,66,327813,6,104,102,103,327809,6,105,101,104,262205,6,107,90,327813,6,108,106,107,327809,6,109,105,108,196670,100,109,327745,19,111,16,41,262205,13,112,111,524367,110,113,112,112,0,1,2,262205,6,114,100,327822,110,115,113,114,393281,31,116,16,41,30,262205,6,117,116,327761,6,118,115,0,327761,6,119,115,1,327761,6,120,115,2,458832,13,121,118,119,120,117,196670,40,121,262205,7,122,55,327822,7,124,122,123,393228,7,125,1,10,124,196670,45,125,131321,54,131320,126,393281,31,127,16,28,30,262205,6,128,127,327866,35,130,128,129,196855,132,0,262394,130,131,202,131320,131,327745,57,136,135,30,262205,6,137,136,327864,35,139,137,138,196855,142,0,262394,139,141,149,131320,141,393281,31,145,16,143,144,262205,6,146,145,327813,6,147,146,138,327809,6,148,147,138,196670,140,148,131321,142,131320,149,393281,31,151,16,143,144,262205,6,152,151,327813,6,153,152,138,327811,6,154,153,138,458764,6,155,1,40,150,154,196670,140,155,131321,142,131320,142,262205,6,156,140,196670,133,156,262205,7,157,46,327745,19,158,16,143,262205,13,159,158,458831,7,160,159,159,0,1,327813,7,161,157,160,262205,6,162,133,327822,7,163,161,162,262205,7,164,9,327809,7,165,164,163,196670,9,165,393281,31,167,16,41,30,262205,6,168,167,393281,31,169,16,143,30,262205,6,170,169,327866,35,171,170,129,196855,174,0,262394,171,173,177,131320,173,327745,57,175,135,60,262205,6,176,175,196670,172,176,131321,174,131320,177,393281,31,178,16,143,30,262205,6,179,178,327866,35,180,179,138,196855,183,0,262394,180,182,186,131320,182,327745,57,184,135,56,262205,6,185,184,196670,181,185,131321,183,131320,186,196670,181,150,131321,183,131320,183,262205,6,187,181,196670,172,187,131321,174,131320,174,262205,6,188,172,327809,6,189,168,188,196670,166,189,327745,19,190,16,41,262205,13,191,190,524367,110,192,191,191,0,1,2,262205,6,193,166,327745,57,194,135,30,262205,6,195,194,327813,6,196,193,195,327761,6,197,192,0,327761,6,198,192,1,327761,6,199,192,2,458832,13,200,197,198,199,196,196670,40,200,196670,45,201,131321,132,131320,202,393281,31,203,16,28,30,262205,6,204,203,327866,35,205,204,138,196855,207,0,262394,205,206,274,131320,206,393281,31,209,16,41,30,262205,6,210,209,327866,35,211,210,138,196855,214,0,262394,211,213,230,131320,213,327745,57,215,46,56,262205,6,216,215,393281,31,217,16,41,56,262205,6,218,217,327811,6,219,216,218,393281,31,221,16,41,60,262205,6,222,221,393281,31,223,16,41,56,262205,6,224,223,327811,6,225,222,224,458764,6,226,1,40,220,225,327816,6,227,219,226,524300,6,229,1,43,227,150,228,196670,212,229,131321,214,131320,230,196670,212,231,131321,214,131320,214,262205,6,232,212,196670,208,232,262205,6,236,208,327813,6,237,235,236,262254,17,238,237,262255,6,239,238,327809,6,240,234,239,196670,233,240,262205,6,241,233,393296,110,242,241,241,241,327809,110,246,242,245,393296,110,248,247,247,247,327816,110,249,246,248,393281,31,250,16,41,144,262205,6,251,250,327761,6,252,249,0,327761,6,253,249,1,327761,6,254,249,2,458832,13,255,252,253,254,251,196670,40,255,327745,57,256,11,56,262205,6,257,256,327745,57,258,11,60,262205,6,259,258,262271,6,260,259,327760,7,261,257,260,327745,19,262,16,28,262205,13,263,262,458831,7,264,263,263,0,1,327811,7,265,261,264,393281,31,266,16,28,144,262205,6,267,266,327760,7,268,267,267,327816,7,269,265,268,327809,7,270,201,269,524300,7,273,1,43,270,271,272,196670,45,273,131321,207,131320,274,327745,19,275,16,41,262205,13,276,275,196670,40,276,196670,45,201,131321,207,131320,207,131321,132,131320,132,131321,54,131320,54,131321,38,131320,38,262205,7,281,9,327761,6,282,281,0,327761,6,283,281,1,458832,13,284,282,283,150,228,327745,39,285,280,18,196670,285,284,65789,65592};
 +// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (matches the changed vector.vert, edited by hand). See build/CHANGES.txt.
 +static const uint32_t atlas_vector_shader[] = {119734787,65536,851979,322,0,131089,1,393227,1,1280527431,1685353262,808793134,0,196622,0,1,720911,0,4,1852399981,0,11,40,45,46,135,280,196611,2,450,655364,1197427783,1279741775,1885560645,1953718128,1600482425,1701734764,1919509599,1769235301,25974,524292,1197427783,1279741775,1852399429,1685417059,1768185701,1952671090,6649449,262149,4,1852399981,0,327685,9,1785688688,1702126437,100,327685,11,1769172848,1852795252,0,327685,14,1936617283,1953390964,115,327686,14,0,2003134838,0,327686,14,1,1635017060,0,327686,14,2,1852399984,116,327686,14,3,1634886000,29549,196613,16,112,327685,40,1131705711,1970236527,114,262149,45,1433695599,86,327685,46,1769502049,1918986604,121,327685,133,1953720676,1701015137,0,262149,135,1869377379,29301,262149,166,1752198241,97,196613,208,116,262149,233,1684105331,101,393221,278,1348430951,1700164197,2019914866,0,393222,278,0,1348430951,1953067887,7237481,458758,278,1,1348430951,1953393007,1702521171,0,458758,278,2,1130327143,1148217708,1635021673,6644590,458758,278,3,1130327143,1147956341,1635021673,6644590,196613,280,0,262215,11,30,0,196679,14,2,327752,14,0,35,0,327752,14,1,35,16,327752,14,2,35,32,327752,14,3,35,48,327752,14,4,35,64,262215,40,30,0,262215,45,30,1,262215,46,30,1,262215,135,30,2,196679,278,2,327752,278,0,11,0,327752,278,1,11,1,327752,278,2,11,3,327752,278,3,11,4,131091,2,196641,3,2,196630,6,32,262167,7,6,2,262176,8,7,7,262176,10,1,7,262203,10,11,1,262167,13,6,4,458782,14,13,13,13,13,13,262176,15,9,14,262203,15,16,9,262165,17,32,1,262187,17,18,0,262176,19,9,13,262187,17,28,1,262165,29,32,0,262187,29,30,3,262176,31,9,6,262187,6,34,1080033280,131092,35,262176,39,3,13,262203,39,40,3,262187,17,41,2,262176,44,3,7,262203,44,45,3,262203,10,46,1,262187,6,51,1075838976,262187,29,56,0,262176,57,1,6,262187,29,60,1,262176,65,7,6,262187,6,69,1050589266,262187,6,73,1043878380,262187,6,80,1049918177,262187,6,84,1040522936,262187,6,92,1095751225,262187,6,93,1117550412,327724,7,94,92,93,262187,6,97,1193995916,262187,6,101,1063675494,262187,6,102,1033476506,262187,6,106,1020054733,262167,110,6,3,262187,6,123,1024416809,262187,6,129,1069547520,262176,134,1,13,262203,134,135,1,262187,6,138,1056964608,262187,17,143,3,262187,17,286,4,262187,29,144,2,262187,6,150,0,327724,7,201,138,138,262187,6,220,1008981770,262187,6,228,1065353216,262187,6,231,1060655596,262187,6,234,1122762752,262187,6,235,1123024896,262187,6,243,1082130432,262187,6,244,1073741824,393260,110,245,243,244,150,262187,6,247,1132396544,327724,7,271,150,150,327724,7,272,228,228,262172,277,6,60,393246,278,13,6,277,277,262176,279,3,278,262203,279,280,3,327734,2,4,0,3,131320,5,262203,8,9,7,262203,65,133,7,262203,65,140,7,262203,65,166,7,262203,65,172,7,262203,65,181,7,262203,65,208,7,262203,65,212,7,262203,65,233,7,262205,7,12,11,327745,19,287,16,286,262205,13,288,287,458831,7,289,288,288,0,1,327828,6,290,12,289,458831,7,291,288,288,2,3,327828,6,292,12,291,327760,7,293,290,292,327745,19,20,16,18,262205,13,21,20,458831,7,22,21,21,0,1,327813,7,23,293,22,327745,19,24,16,18,262205,13,25,24,458831,7,26,25,25,2,3,327809,7,27,23,26,196670,9,27,393281,31,32,16,28,30,262205,6,33,32,327866,35,36,33,34,196855,38,0,262394,36,37,48,131320,37,327745,19,42,16,41,262205,13,43,42,196670,40,43,262205,7,47,46,196670,45,47,131321,38,131320,48,393281,31,49,16,28,30,262205,6,50,49,327866,35,52,50,51,196855,54,0,262394,52,53,126,131320,53,327745,57,297,135,30,262205,6,298,297,327864,35,299,298,220,393281,31,300,16,143,144,262205,6,301,300,327813,6,302,301,138,327809,6,303,302,138,327811,6,304,302,138,458764,6,305,1,40,150,304,393385,6,306,299,303,305,262205,7,307,46,327828,6,308,307,289,327828,6,309,307,291,327760,7,310,308,309,327745,19,311,16,143,262205,13,312,311,458831,7,313,312,312,0,1,327813,7,314,310,313,327822,7,315,314,306,262205,7,316,9,327809,7,317,316,315,196670,9,317,262205,13,318,135,327745,19,319,16,41,262205,13,320,319,327813,13,321,318,320,196670,40,321,196670,45,201,131321,54,131320,126,393281,31,127,16,28,30,262205,6,128,127,327866,35,130,128,129,196855,132,0,262394,130,131,202,131320,131,327745,57,136,135,30,262205,6,137,136,327864,35,139,137,138,196855,142,0,262394,139,141,149,131320,141,393281,31,145,16,143,144,262205,6,146,145,327813,6,147,146,138,327809,6,148,147,138,196670,140,148,131321,142,131320,149,393281,31,151,16,143,144,262205,6,152,151,327813,6,153,152,138,327811,6,154,153,138,458764,6,155,1,40,150,154,196670,140,155,131321,142,131320,142,262205,6,156,140,196670,133,156,262205,7,157,46,327828,6,294,157,289,327828,6,295,157,291,327760,7,296,294,295,327745,19,158,16,143,262205,13,159,158,458831,7,160,159,159,0,1,327813,7,161,296,160,262205,6,162,133,327822,7,163,161,162,262205,7,164,9,327809,7,165,164,163,196670,9,165,393281,31,167,16,41,30,262205,6,168,167,393281,31,169,16,143,30,262205,6,170,169,327866,35,171,170,129,196855,174,0,262394,171,173,177,131320,173,327745,57,175,135,60,262205,6,176,175,196670,172,176,131321,174,131320,177,393281,31,178,16,143,30,262205,6,179,178,327866,35,180,179,138,196855,183,0,262394,180,182,186,131320,182,327745,57,184,135,56,262205,6,185,184,196670,181,185,131321,183,131320,186,196670,181,150,131321,183,131320,183,262205,6,187,181,196670,172,187,131321,174,131320,174,262205,6,188,172,327809,6,189,168,188,196670,166,189,327745,19,190,16,41,262205,13,191,190,524367,110,192,191,191,0,1,2,262205,6,193,166,327745,57,194,135,30,262205,6,195,194,327813,6,196,193,195,327761,6,197,192,0,327761,6,198,192,1,327761,6,199,192,2,458832,13,200,197,198,199,196,196670,40,200,196670,45,201,131321,132,131320,202,393281,31,203,16,28,30,262205,6,204,203,327866,35,205,204,138,196855,207,0,262394,205,206,274,131320,206,393281,31,209,16,41,30,262205,6,210,209,327866,35,211,210,138,196855,214,0,262394,211,213,230,131320,213,327745,57,215,46,56,262205,6,216,215,393281,31,217,16,41,56,262205,6,218,217,327811,6,219,216,218,393281,31,221,16,41,60,262205,6,222,221,393281,31,223,16,41,56,262205,6,224,223,327811,6,225,222,224,458764,6,226,1,40,220,225,327816,6,227,219,226,524300,6,229,1,43,227,150,228,196670,212,229,131321,214,131320,230,196670,212,231,131321,214,131320,214,262205,6,232,212,196670,208,232,262205,6,236,208,327813,6,237,235,236,262254,17,238,237,262255,6,239,238,327809,6,240,234,239,196670,233,240,262205,6,241,233,393296,110,242,241,241,241,327809,110,246,242,245,393296,110,248,247,247,247,327816,110,249,246,248,393281,31,250,16,41,144,262205,6,251,250,327761,6,252,249,0,327761,6,253,249,1,327761,6,254,249,2,458832,13,255,252,253,254,251,196670,40,255,327745,57,256,11,56,262205,6,257,256,327745,57,258,11,60,262205,6,259,258,262271,6,260,259,327760,7,261,257,260,327745,19,262,16,28,262205,13,263,262,458831,7,264,263,263,0,1,327811,7,265,261,264,393281,31,266,16,28,144,262205,6,267,266,327760,7,268,267,267,327816,7,269,265,268,327809,7,270,201,269,524300,7,273,1,43,270,271,272,196670,45,273,131321,207,131320,274,327745,19,275,16,41,262205,13,276,275,196670,40,276,196670,45,201,131321,207,131320,207,131321,132,131320,132,131321,54,131320,54,131321,38,131320,38,262205,7,281,9,327761,6,282,281,0,327761,6,283,281,1,458832,13,284,282,283,150,228,327745,39,285,280,18,196670,285,284,65789,65592};
 diff -ru a/native/gpu/shim/bbport_map_static.h b/native/gpu/shim/bbport_map_static.h
---- a/native/gpu/shim/bbport_map_static.h	2026-12-28 20:43:33.508443200 -0500
-+++ b/native/gpu/shim/bbport_map_static.h	2026-12-28 20:43:54.830438300 -0500
+--- a/native/gpu/shim/bbport_map_static.h	2026-12-28 22:22:58.306381900 -0500
++++ b/native/gpu/shim/bbport_map_static.h	2026-12-28 22:22:58.499371100 -0500
 @@ -1,4 +1,5 @@
  // SPDX-License-Identifier: GPL-2.0-or-later
 +// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (turning view). See build/CHANGES.txt.
