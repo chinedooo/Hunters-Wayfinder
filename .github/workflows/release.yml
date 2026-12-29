@@ -1,0 +1,24 @@
+# A tag such as v1.0.0 becomes a release with both complete zips. ReShade64.dll is not included; players add it themselves.
+name: release
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pack and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -e
+          v=${TAG#v}; v=${v%.0}; n=Hunters-Wayfinder-for-Lantern-$v
+          test -s hunters_atlas_lantern/hunters_atlas.addon64
+          zip -qr "$n.zip" hunters_atlas hunters_atlas_lantern
+          cp -r find-the-maps/. .
+          zip -qr "$n-Find-the-Maps.zip" hunters_atlas hunters_atlas_lantern
+          gh release create "$TAG" "$n.zip" "$n-Find-the-Maps.zip" --title "Hunter's Wayfinder $v for Lantern Engine" --notes-file .github/release-notes.md

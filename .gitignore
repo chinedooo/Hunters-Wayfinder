@@ -1,5 +1,4 @@
-# built files are not kept here
-*.addon64
+# not kept here
 *.o
 *.zip
 ReShade64.dll

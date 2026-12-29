@@ -2,6 +2,8 @@
 
 A full map for Bloodborne on PC. Lantern Engine is the first version supported.
 
+**[Download the latest release](https://github.com/chinedooo/Hunters-Wayfinder/releases/latest)**. It is complete except for ReShade.
+
 **Based on [Hunter's Atlas](https://github.com/MikeTat1988/HuntersAtlas) by MikeTat1988.** This add-on puts his map into current versions of Lantern Engine and adds a view that turns the map to match the way your hunter is facing.
 
 The maps are included and redrawn: every level has its own colour, stairs and ramps are marked, and places you can't reach are gone. Zoom out, and they join into one world map.
@@ -82,8 +84,7 @@ The map changes no game files. It only reads the game's memory, with two excepti
 
 Close the game and the launcher first.
 
-1. Copy `hunters_atlas` and `hunters_atlas_lantern` into your Lantern Engine folder. For Find the Maps, copy what is inside `find-the-maps` over them.
-1. Build `hunters_atlas.addon64` (see [Building](#building)) and put it into `hunters_atlas_lantern`. The ready-made zips already contain it.
+1. [Download](https://github.com/chinedooo/Hunters-Wayfinder/releases/latest) one of the two zips and extract it into your Lantern Engine folder.
 1. Open the ReShade setup file with 7-Zip instead of running it, and copy **ReShade64.dll** into **hunters_atlas_lantern**.
 1. Double-click **Copy Extra variables line.cmd** in that folder. It tells you if something is missing and copies the line you need, with your own folder in it.
 1. In Lantern Engine, go to Settings > Diagnostics > Log, capture and extra variables. Paste the line into **Extra variables** and play.
@@ -121,7 +122,7 @@ VK_INSTANCE_LAYERS=VK_LAYER_reshade VK_ADD_LAYER_PATH=C:\LanternEngine\hunters_a
 
 ## Building
 
-The built add-on is not kept in this repository. Run `hunters_atlas/source/build/build.sh` with GCC (MinGW-w64, 64-bit); the top of the script lists the headers it needs. The files and folders still carry the name of the original, `hunters_atlas`.
+You only need this if you want to change the code: the built add-on is in the release, and in `hunters_atlas_lantern`. To build it, run `hunters_atlas/source/build/build.sh` with GCC (MinGW-w64, 64-bit); the top of the script lists the headers it needs. The files and folders still carry the name of the original, `hunters_atlas`.
 
 - `hunters_atlas/source/lantern`: the ReShade add-on that runs the map in Lantern Engine
 - `hunters_atlas/source/compact`, `atlas2` and `native`: MikeTat1988's code with our changes. Each changed file says so at its top
