@@ -1,8 +1,10 @@
 HUNTER'S WAYFINDER FOR LANTERN ENGINE 1.0
 
-Hunter's Wayfinder is based on Hunter's Atlas by MikeTat1988. It puts his map into current versions of Lantern Engine as an add-on, with a view that turns
-to the way your hunter faces. The maps are included. They were redrawn: every level has its own flat
-colour, stairs and ramps are marked, and places you cannot reach are gone. Zoom out for a map of the whole world.
+Based on Hunter's Atlas by MikeTat1988. THE MAPS WERE REDRAWN FOR THIS MOD FROM THE GAME'S DATA.
+The background, the icons, some data files and much of the code are his.
+
+This add-on runs in current versions of Lantern Engine and can turn the map to the way your hunter faces. On the redrawn maps, every level
+has its own flat colour, stairs and ramps are marked, and places you cannot reach are gone. Zoom out for a map of the whole world.
 
 YOU NEED
   Bloodborne 1.09 (CUSA00207), and Lantern Engine in a folder whose path has no spaces. Made and tested on Lantern 0.9.44-beta.1.
@@ -62,7 +64,10 @@ The files and folders still carry the name of the original, hunters_atlas.
 REMOVE  clear the Extra variables line, then delete hunters_atlas and hunters_atlas_lantern.
 
 CREDITS
-  Hunter's Atlas: maps, art and code  MikeTat1988 and contributors    https://github.com/MikeTat1988/HuntersAtlas
+  Hunter's Atlas, which this is       MikeTat1988 and contributors    https://github.com/MikeTat1988/HuntersAtlas
+  based on: background, icons, some
+  data files and much of the code
+  The maps were redrawn for this mod from the game's data.
   bbport, which it was first made for  Supermedo and contributors     https://github.com/Supermedo/bloodborne_pc
   Lantern Engine                      Awaken                          https://github.com/Awakenchan/LanternEngine
   Look of the maps and world layout,  Filipe Ramos (u/Dibilowas)
