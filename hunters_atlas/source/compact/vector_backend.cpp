@@ -1,3 +1,4 @@
+// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (room for the turn push constant). See build/CHANGES.txt.
 // dear imgui: Renderer Backend for Vulkan
 // This needs to be used along with a Platform Backend (e.g. GLFW, SDL, Win32, custom..)
 
@@ -1099,7 +1100,7 @@ extern "C" bool BbAtlasVectorBackend(VkDevice* device,VkPhysicalDevice* physical
  auto* bd=ImGui_ImplVulkan_GetBackendData();if(!bd)return false;auto* v=&bd->VulkanInitInfo;
  *device=v->Device;*physical=v->PhysicalDevice;*sampler=bd->SamplerLinearDS;
  if(!atlas_pipeline){
-  VkPushConstantRange range{VK_SHADER_STAGE_VERTEX_BIT,0,64};VkDescriptorSetLayout sets[]={bd->DescriptorSetLayoutTexture,bd->DescriptorSetLayoutSampler};
+  VkPushConstantRange range{VK_SHADER_STAGE_VERTEX_BIT,0,80};VkDescriptorSetLayout sets[]={bd->DescriptorSetLayoutTexture,bd->DescriptorSetLayoutSampler};
   VkPipelineLayoutCreateInfo ci{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};ci.setLayoutCount=2;ci.pSetLayouts=sets;ci.pushConstantRangeCount=1;ci.pPushConstantRanges=&range;
   if(vkCreatePipelineLayout(v->Device,&ci,v->Allocator,&atlas_layout)!=VK_SUCCESS)return false;
   VkShaderModuleCreateInfo si{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};si.codeSize=sizeof(atlas_vector_shader);si.pCode=atlas_vector_shader;VkShaderModule module;

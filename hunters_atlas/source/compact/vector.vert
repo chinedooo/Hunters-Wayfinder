@@ -1,12 +1,13 @@
 #version 450
+// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (the turn push constant). See build/CHANGES.txt.
 layout(location=0) in vec2 position;
 layout(location=1) in vec2 auxiliary;
 layout(location=2) in vec4 colour;
 layout(location=0) out vec4 outColour;
 layout(location=1) out vec2 outUV;
-layout(push_constant) uniform Constants {vec4 view;vec4 data;vec4 paint;vec4 params;} p;
+layout(push_constant) uniform Constants {vec4 view;vec4 data;vec4 paint;vec4 params;vec4 turn;} p;
 void main() {
- vec2 projected=position*p.view.xy+p.view.zw;
+ vec2 projected=vec2(dot(position,p.turn.xy),dot(position,p.turn.zw))*p.view.xy+p.view.zw;
  if(p.data.w>3.5) {
   outColour=p.paint;outUV=auxiliary;
  } else if(p.data.w>2.5) {
@@ -19,7 +20,7 @@ void main() {
   outUV=fract(world*.035);
  } else if(p.data.w>1.5) {
   float distance=colour.a<0.5?p.params.z*0.5+0.5:max(0.0,p.params.z*0.5-0.5);
-  projected+=auxiliary*p.params.xy*distance;
+  projected+=vec2(dot(auxiliary,p.turn.xy),dot(auxiliary,p.turn.zw))*p.params.xy*distance;
   float alpha=p.paint.a+(p.params.w>1.5?colour.g:(p.params.w>0.5?colour.r:0.0));
   outColour=vec4(p.paint.rgb,alpha*colour.a);outUV=vec2(0.5);
  } else if(p.data.w>0.5) {

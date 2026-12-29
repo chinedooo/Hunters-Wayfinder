@@ -1,0 +1,17 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Hunter's Atlas for Lantern Engine: what lantern.cpp asks of the map (map.cpp).
+// Only Shown, Open and WantsMouse may be called at any time; everything else by one thread at a time.
+#pragma once
+#include <cstdint>
+
+namespace Map {
+struct Card { void *instance, *card, *device, *queue; uint32_t family, api, format, pictures; };
+bool Start(const Card &card, const char *font);
+void Frame(bool covered);                                               // once per picture; covered: Lantern's own menu is open
+void Draw(void *commands, uint32_t width, uint32_t height);
+bool Event(const void *sdl_event);                                      // true: the map used it
+uint32_t Pad(uint32_t buttons, const uint8_t axis[4], bool toggle);     // toggle: open or close the map. Returns the buttons left for the game
+bool Shown();                                                           // the map or its tile in the pause menu is on the screen
+bool Open();                                                            // the map takes the controller and the keyboard
+bool WantsMouse();
+} // namespace Map
