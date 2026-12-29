@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (turning view, footer and compass). See build/CHANGES.txt.
+// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (turning view, footer, compass and level control). See build/CHANGES.txt.
 #include "bbport_map.h"
 #include "illustrated_legend.h"
 namespace BbMapStatic {bool Illustrated();bool PassageMarkerVisible(float,float,float);}
@@ -255,6 +255,8 @@ void Recenter() {
     if(selected>=0){cx=location.x;cz=location.z;Load(areas[selected]);}
 }
 void ToggleFacing(){facing_up=!facing_up;Save();}
+// The level shown where passages cross: one button further along the row Upper, Auto, Lower.
+void StepLevel(int step){if(BbMapStatic::Illustrated()){StepPassageView(step);runtime_audio_menu_event(0);}}
 void SetOpen(bool value) {
     std::lock_guard<std::recursive_mutex> map_guard(map_mutex);
     open=enabled && value;padx=pady=0;
@@ -349,6 +351,11 @@ void MappedPad(unsigned rising,unsigned char lx,unsigned char ly,unsigned char r
     if(!pad_armed){if(!held&&std::abs(int(lx)-128)<24&&std::abs(int(ly)-128)<24&&std::abs(int(rx)-128)<24&&std::abs(int(ry)-128)<24)pad_armed=true;else return;}
     if(travel_dialog<0 && (rising&0x1000u))Recenter();
     if(travel_dialog<0 && (rising&0x8000u))ToggleFacing();
+    // D-pad: up or left, down or right. A thumb that slips onto a second direction does not count twice.
+    if(const unsigned way=rising&0xf0u;travel_dialog<0 && way && (held&0xf0u)==way){
+        if(way==0x10u||way==0x80u)StepLevel(-1);
+        if(way==0x40u||way==0x20u)StepLevel(1);
+    }
     if((held&0xc00u)!=0xc00u && (rising&0xc00u)==0x400u)cycle_request=-1;
     if((held&0xc00u)!=0xc00u && (rising&0xc00u)==0x800u)cycle_request=1;
     if((rising&0x300u)==0x100u)zoom_request=-1;
@@ -553,6 +560,8 @@ bool HandleEvent(const SDL_Event& e) {
         if(open && (e.key.key==SDLK_EQUALS || e.key.key==SDLK_KP_PLUS)){zoom=std::min(25.f*MapUiScale(),zoom*1.25f);return true;}
         if(open && e.key.key==SDLK_HOME){Recenter();return true;}
         if(open && e.key.key==SDLK_R){ToggleFacing();return true;}
+        if(open && (e.key.key==SDLK_UP || e.key.key==SDLK_LEFT)){StepLevel(-1);return true;}
+        if(open && (e.key.key==SDLK_DOWN || e.key.key==SDLK_RIGHT)){StepLevel(1);return true;}
         if(open && e.key.key==SDLK_H){elevation_shading=!elevation_shading;return true;}
     }
     // Actual mapped controller input is routed once at runtime_pad's logical
@@ -898,7 +907,7 @@ void Draw() {
     }
     if(!travel_message.empty())draw->AddText(font,14*scale,at(175,634),paper,travel_message.c_str());
     if(!BbMapFeatures::Error().empty())draw->AddText(font,12*scale,at(175,614),muted,BbMapFeatures::Error().c_str());
-    if(illustrated)IllustratedLegend(draw,font,layout,scale,std::getenv("BB_ATLAS_PASSAGE"));
+    if(illustrated)IllustratedLegend(draw,font,layout,scale,std::getenv("BB_ATLAS_PASSAGE"),controller);
     const bool ps=BbAtlasMenu::UsesPlayStationGlyphs();
     struct Control {const char* label;const char* key;const char* icon;int action;};
     std::vector<Control> controls;

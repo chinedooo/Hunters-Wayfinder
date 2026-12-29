@@ -29,7 +29,7 @@ void Publish() {
 void Toggle() {
     BbMapLocation here{};
     if (BbMap::IsOpen()) BbMap::Close();
-    else if (BbMap::Enabled() && !runtime_map_menu_open() && runtime_map_location(&here)) BbMap::OpenFromMenu();
+    else if (BbMap::Enabled() && !Map::GameBusy() && runtime_map_location(&here)) BbMap::OpenFromMenu();
 }
 void ToImGui(const SDL_Event &e) {
     ImGuiIO &io = ImGui::GetIO();
@@ -63,7 +63,8 @@ bool Start(const Card &c, const char *font) {
 }
 void Frame(bool covered) {
     BbAtlasMenu::Suppress(covered);
-    if (covered) { settings = false; if (BbMap::IsOpen()) BbMap::Close(); }
+    static bool before; const bool busy = GameBusy(), begins = busy && !before; before = busy;          // a menu or cutscene that starts now closes the map; from the pause menu's Map tile it stays
+    if (covered || begins) { settings = false; if (BbMap::IsOpen()) BbMap::Close(); }
     else { BbMap::Tick(); BbAtlasMenu::Tick(); }
     Publish();
 }
@@ -83,7 +84,10 @@ bool Event(const void *sdl_event) {
     if (e.type == SDL_EVENT_WINDOW_FOCUS_LOST) settings = false;
     const SDL_Keycode key = e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat && BbMap::IsOpen() ? e.key.key : 0;
     if (key == SDLK_F1) { settings = !settings; used = true; }
-    else { ToImGui(e); used = BbAtlasMenu::HandleMouse(e) || BbMap::HandleEvent(e); }
+    else {
+        const bool was = BbMap::IsOpen(); ToImGui(e); used = BbAtlasMenu::HandleMouse(e) || BbMap::HandleEvent(e);
+        if (e.type == SDL_EVENT_KEY_DOWN && !was && BbMap::IsOpen() && GameBusy()) { BbMap::Close(); used = false; }          // from a menu only its Map tile opens the map
+    }
     Publish();
     return used;
 }

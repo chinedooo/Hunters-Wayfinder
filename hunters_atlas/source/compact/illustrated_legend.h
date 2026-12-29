@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (level control). See build/CHANGES.txt.
 #pragma once
 
 #include "bbport_atlas_style.h"
@@ -9,6 +10,23 @@
 #include <cstdlib>
 #include <cstring>
 #include <utility>
+
+// The passage views in the order of their buttons.
+inline constexpr const char* kPassageViews[] = {"upper", "auto", "lower"};
+inline constexpr const char* kPassageLabels[] = {"Upper", "Auto", "Lower"};
+
+// One button further along that row, -1 or 1. After the last one comes the first again.
+inline void StepPassageView(int step) {
+    const char* now = std::getenv("BB_ATLAS_PASSAGE");
+    int at = 1;
+    for (int i = 0; i < 3; ++i) if (now && !std::strcmp(now, kPassageViews[i])) at = i;
+    at = (at + step + 3) % 3;
+#ifdef _WIN32
+    _putenv_s("BB_ATLAS_PASSAGE", kPassageViews[at]);
+#else
+    setenv("BB_ATLAS_PASSAGE", kPassageViews[at], 1);
+#endif
+}
 
 inline void IllustratedPickupSymbol(ImDrawList* draw, ImVec2 center, float radius,
                               ImU32 color, int shape) {
@@ -39,7 +57,7 @@ inline void IllustratedPickupSymbol(ImDrawList* draw, ImVec2 center, float radiu
 // Fixed, non-canvas map key in the reserved right artwork gutter.
 inline void IllustratedLegend(ImDrawList* draw, ImFont* font,
                         const BbAtlasStyle::Layout& layout, float scale,
-                        const char* view) {
+                        const char* view, bool controller) {
     if (!draw) return;
     if (!font) font = ImGui::GetFont();
     if (scale <= 0.0f) scale = layout.scale;
@@ -157,8 +175,8 @@ inline void IllustratedLegend(ImDrawList* draw, ImFont* font,
     constexpr float control_h = 28;
     constexpr float gap = 2;
     constexpr float segment_w = (control_w - 2 * gap) / 3;
-    const char* modes[] = {"auto", "upper", "lower"};
-    const char* labels[] = {"Auto", "Upper", "Lower"};
+    const auto& modes = kPassageViews;
+    const auto& labels = kPassageLabels;
     const ImGuiIO& io = ImGui::GetIO();
     for (int i = 0; i < 3; ++i) {
         const float x = control_x + i * (segment_w + gap);
@@ -168,7 +186,7 @@ inline void IllustratedLegend(ImDrawList* draw, ImFont* font,
                              io.MousePos.y >= bounds.first.y &&
                              io.MousePos.y <= bounds.second.y;
         if (hovered) ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
-        const bool active = (!view&&i==0) || (view && std::strcmp(view, modes[i]) == 0);
+        const bool active = (!view&&i==1) || (view && std::strcmp(view, modes[i]) == 0);
         const ImU32 fill = active ? IM_COL32(105, 83, 47, 245)
                                   : (hovered ? IM_COL32(58, 53, 43, 245)
                                              : IM_COL32(34, 35, 32, 245));
@@ -195,5 +213,7 @@ inline void IllustratedLegend(ImDrawList* draw, ImFont* font,
     text("Ordinary slopes stay", panel_x + 12, panel_y + 434, 9.5f, muted);
     text("continuous across levels.", panel_x + 12, panel_y + 448, 9.5f,
          muted);
+    text(controller ? "D-pad: change level" : "Arrow keys: change level", panel_x + 12, panel_y + 470,
+         9.5f, dim);
     draw->PopClipRect();
 }

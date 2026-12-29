@@ -14,4 +14,5 @@ uint32_t Pad(uint32_t buttons, const uint8_t axis[4], bool toggle);     // toggl
 bool Shown();                                                           // the map or its tile in the pause menu is on the screen
 bool Open();                                                            // the map takes the controller and the keyboard
 bool WantsMouse();
+bool GameBusy();                                                        // answered by lantern.cpp: a menu of the game is open, whichever it is, or a cutscene is playing
 } // namespace Map

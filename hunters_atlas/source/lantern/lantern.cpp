@@ -57,7 +57,11 @@ const unsigned char kFlag[] = {0x53,0x49,0x89,0xd0,0x8b,0x4f,0x1c,0x31,0xd2,0x89
 const unsigned char kMenu[] = {0x48,0x8b,0x05,0xd6,0x6f,0xdf,0x03,0x83,0x78,0x3c,0x00};
 const unsigned char kFocus[] = {0x8b,0x8b,0xe8,0x0a,0,0,0x85,0xc9,0x79,0x06,0x8b,0x8b,0xe4,0x0a,0,0};
 const unsigned char kRegion[] = {0x55,0x48,0x89,0xe5,0x41,0x57,0x41,0x56,0x41,0x54,0x53,0x48,0x83,0xec,0x40,0x4c,0x8b,0x25,0x9a,0xb4,0x42,0x03,0x49,0x8b,0x04,0x24,0x48,0x89,0x45,0xd8,0x8b,0x0d};
-bool flags_ok, menu_ok;
+// The game's own "which menus are open" (at 0x176b7e0, just before kMenu): it starts with whether a window is open at all.
+const unsigned char kWindow[] = {0x48,0x8b,0x05,0xf1,0x6f,0xdf,0x03,0xeb,0x02,0x31,0xc0,0x31,0xc9,0x48,0x85,0xc0,0x74,0x11,0x48,0x83,0xb8,0x88,0x0a,0x00,0x00,0x00};
+// The game's own "is a cutscene playing", all of it but the last return.
+const unsigned char kScene[] = {0x48,0x8d,0x05,0xe1,0x05,0x22,0x04,0x48,0x8b,0x00,0x48,0x85,0xc0,0x74,0x12,0x48,0x8b,0x40,0x08,0x48,0x85,0xc0,0x74,0x0c,0x8a,0x80,0x68,0x01,0x00,0x00,0x24,0x01,0xc3};
+bool flags_ok, menu_ok, window_ok, scene_ok;
 bool FindGame() {
     if (image) return true;
     uint64_t kImage = 0;                                       // Lantern puts the game at 0x800000000; the other is the address in its file
@@ -65,8 +69,10 @@ bool FindGame() {
     if (!kImage) return false;
     flags_ok = Same(kImage + 0x13cfc00, kFlag);
     menu_ok = Same(kImage + 0x176b89b, kMenu) && Same(kImage + 0x1bdf835, kFocus);
+    window_ok = menu_ok && Same(kImage + 0x176b878, kWindow);
+    scene_ok = Same(kImage + 0x131fa70, kScene);
     image = kImage;
-    Say("game found at %llx: position yes, story flags %s, pause menu %s", static_cast<unsigned long long>(kImage), flags_ok ? "yes" : "NO", menu_ok ? "yes" : "NO");
+    Say("game found at %llx: position yes, story flags %s, pause menu %s, other menus %s, cutscenes %s", static_cast<unsigned long long>(kImage), flags_ok ? "yes" : "NO", menu_ok ? "yes" : "NO", window_ok ? "yes" : "NO", scene_ok ? "yes" : "NO");
     return true;
 }
 int Location(BbMapLocation *out) {
@@ -89,6 +95,17 @@ int MenuOpen() {
     if (!menu || !Read(menu + 0x54, &value, 4)) return 0;
     return value == 2;
 }
+// A shop, storage, level-up, a list of answers, a yes-or-no question: any window or question of the game, the pause menu included.
+bool AnyMenu() {
+    if (!image || !menu_ok) return false;
+    const uintptr_t menu = Ptr(image + 0x5562878), main = window_ok ? Ptr(image + 0x5562870) : 0; uint32_t pause = 0, question = 0;
+    return (main && Ptr(main + 0xa88)) || (menu && ((Read(menu + 0x54, &pause, 4) && pause) || (Read(menu + 0x78, &question, 4) && question)));
+}
+bool Cutscene() {
+    const uintptr_t player = scene_ok ? Ptr(Ptr(image + 0x5540058) + 8) : 0; unsigned char state = 0;
+    return player && Read(player + 0x168, &state, 1) && (state & 1);
+}
+bool Busy() { return AnyMenu() || Cutscene(); }          // neither View nor M opens the map now
 uint32_t ConfirmButton() {
     static const unsigned char cross[] = {0x31,0xc0,0xc3,0x90,0x90,0x90}, circle[] = {0xb8,0x01,0,0,0,0xc3};
     if (!image) return 0;
@@ -221,7 +238,7 @@ bool ViewTap(PadData *p, bool open) {
     view.was = down;
     if (rising) {
         BbMapLocation l;
-        view.passing = !open && (MenuOpen() || !Location(&l));
+        view.passing = !open && (Busy() || !Location(&l));
         view.waiting = !view.passing && !open;
         view.since = GetTickCount64();
         if (open) { tap = true; view.waiting = false; }
@@ -602,6 +619,8 @@ int runtime_atlas_travel_supported(void) { return 0; }
 void runtime_audio_menu_event(int select) { if (select) opened_at = GetTickCount64(); Play(select ? OPEN : MOVE); }
 void runtime_audio_menu_stats(BbMenuSoundStats *out) { if (out) *out = {}; }
 }
+
+bool Map::GameBusy() { return Busy(); }
 
 extern "C" __declspec(dllexport) const char *NAME = "Hunter's Atlas";
 extern "C" __declspec(dllexport) const char *DESCRIPTION = "Fullscreen map (Hunter's Atlas 3.1) for Lantern Engine, without lamp travel.";

@@ -2,6 +2,11 @@
 
 The add-on by version, newest first. More detail is in `hunters_atlas/source/build/CHANGES.txt`.
 
+## 0.2: Level control on the D-pad, and no map over menus
+
+- The D-pad or the arrow keys step through the passage views, so the level can be picked without a mouse.
+- The map no longer opens over menus, shops, questions or cutscenes, and closes when one of them starts.
+
 ## 0.1: Hunter's Atlas in Lantern Engine, with a turning view
 
 The first version. A small ReShade add-on runs MikeTat1988's map inside current versions of Lantern Engine, so no special launcher is needed.

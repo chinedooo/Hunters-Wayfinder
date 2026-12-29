@@ -1,7 +1,7 @@
 Hunter's Atlas for Lantern Engine, 2026-12-28. GPL-2.0-or-later. Written with an AI (Claude, by Anthropic).
 
 compact, atlas2 and native are MikeTat1988's files from https://github.com/MikeTat1988/HuntersAtlas (folder "source", taken in December 2026).
-Six of them were changed, and each says so at its top. turning-view.patch holds every change: "patch -R -p1" in the source folder gives
+Seven of them were changed, and each says so at its top. turning-view.patch holds every change: "patch -R -p1" in the source folder gives
 his files back. The folder lantern is new; build holds what is needed to build it.
 
 Changes to the map
@@ -9,11 +9,16 @@ Changes to the map
   The map is turned in vector.vert. vector_shader.h was changed by hand to match, as no shader compiler was at hand.
   X used to switch the height shading. None of the 16 maps has it; H still switches it.
 - The compass turns too and then shows an N. The footer says LS/RS for Pan: the Lantern add-on lets either stick move the map.
+- Level control: the D-pad or the arrow keys move along the passage view buttons and start again after the last one. The buttons are now in the
+  order Upper, Auto, Lower (they were Auto, Upper, Lower), so up or left leads to Upper and down or right to Lower. The map key says so.
 - Closing the game while an area was still loading left it running unseen, for ever. The loading jobs are now never waited for at the very end.
 
 New in the folder lantern
 - lantern.cpp: a ReShade add-on that runs the map in Lantern Engine. It reads the game the way runtime_map.c, runtime_atlas_state.c and
   runtime_atlas_release.h of Hunter's Atlas do, and changes nothing in it. Lamp travel is not offered.
+  View and M do not open the map while a menu, shop or question of the game is open or a cutscene plays, and the map closes when one starts.
+  Whether a window is open is read as the game's own menu check does it. Where the cutscene state is was found in Lantern Engine's source
+  (loading.cpp) and checked in the game's own code; no code was taken from there.
 - map.cpp: starts the map and hands it pictures, buttons, keys and the mouse.
 - HuntersAtlas.fx: puts the map over the game's picture.
 

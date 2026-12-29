@@ -31,6 +31,7 @@ CONTROLS
   Move the map        either stick, or drag with the mouse
   Zoom                LT and RT, or the mouse wheel
   Centre on you       Y, or Home
+  Upper, lower level  D-pad or arrow keys: up or left for Upper, down or right for Lower. Auto picks the level you are on.
   Turning view        X, or R: north up, or the way your hunter faces up. The map remembers your choice.
   Close               B, or Esc
 
@@ -42,7 +43,8 @@ GOOD TO KNOW
   It only reads the game's memory. It changes no game, save or Lantern file.
   Lamps added by other mods may be missing from the map.
   After you open a page of the pause menu (Inventory, Gear, System), the Map tile is gone until you open the pause menu again.
-  View also opens the map over the level-up, shop and storage screens. Close it and you are back where you were.
+  View and M do not open the map while a menu, shop or question of the game is open, or during a cutscene. In the pause menu, use the
+  Map tile. If one of the game's menus opens while the map is up, the map closes.
 
 IF THE MAP DOES NOT OPEN
   Look in hunters_atlas\hunters_atlas.log. It names any missing file. If there is no log, ReShade did not start: check steps 3 to 5.
@@ -56,7 +58,7 @@ CREDITS
   Lantern Engine                      Awaken                          https://github.com/Awakenchan/LanternEngine
   ReShade                             Patrick Mours (crosire)         https://reshade.me
   Dear ImGui                          Omar Cornut and contributors    https://github.com/ocornut/imgui
-  The Lantern add-on, the turning view and the exit fix were written with an AI (Claude, by Anthropic).
+  The Lantern add-on, the turning view, the level control and the exit fix were written with an AI (Claude, by Anthropic).
 
 LICENCE  GPL-2.0-or-later. The source is in hunters_atlas\source; source\build\CHANGES.txt lists what was changed.
 Not affiliated with Sony or FromSoftware.
