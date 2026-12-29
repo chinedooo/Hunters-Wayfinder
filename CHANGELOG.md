@@ -73,9 +73,9 @@ The add-on by version, newest first. More detail is in `hunters_atlas/source/bui
 - The D-pad or the arrow keys step through the passage views, so the level can be picked without a mouse.
 - The map no longer opens over menus, shops, questions or cutscenes, and closes when one of them starts.
 
-## 0.1: Hunter's Atlas in Lantern Engine, with a turning view
+## 0.1: Hunter's Atlas in Lantern Engine, with a rotating map
 
 The first version. A small ReShade add-on runs MikeTat1988's map inside current versions of Lantern Engine, so no special launcher is needed.
 - The map opens with a controller button, M, or a Map tile in the pause menu.
-- Turning view: press X (or R) to put the way the hunter faces at the top. Names and icons stay upright and the compass marks north.
+- Rotating map: press X (or R) to put the way the hunter faces at the top. Names and icons stay upright and the compass marks north.
 - The maps were not included yet; they came from MikeTat1988's own download.

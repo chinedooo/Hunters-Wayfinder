@@ -47,7 +47,7 @@ CONTROLS
   Gates               a red closed padlock: still closed. A green open padlock: you have opened it.
   Change level        D-pad left and right, or the left and right arrow keys: step through Auto and the levels of the area (1 is the lowest).
                       Auto follows the level you are on.
-  Turning view        X, or R: north up, or the way your hunter faces up. The map remembers your choice.
+  Rotating map        X, or R: north up, or the map turns with you, so the way you face is always up. The map remembers your choice.
   Close               B, or Esc
 
 SETTINGS  (close the game first)
@@ -62,6 +62,16 @@ GOOD TO KNOW
   After you open a page of the pause menu (Inventory, Gear, System), the Map tile is gone until you open the pause menu again.
   Back and M do not open the map while a menu, shop or question of the game is open, or during a cutscene. In the pause menu, use the
   Map tile. If one of the game's menus opens while the map is up, the map closes.
+
+WHEN LAMP TRAVEL WON'T LET YOU TRAVEL  (so it can't be used to escape; the map tells you why)
+  Boss fights         while a boss's health bar is on the screen.
+  Enemies after you   while an enemy within 40 metres is fighting you. Enemies that haven't noticed you, that are fighting something else,
+                      or that are further away don't count. Kill it or get away from it, and you can travel again.
+  Hostile hunters     to the Grand Cathedral while the Bloody Crow or a hostile Eileen is there, and to the Tomb of Oedon while Henryk is
+                      there. Otherwise you would arrive in the middle of a fight you can't leave. Once they are gone, the lamp works again.
+  Unusable lamps      to a lamp you haven't lit, or one that is out of use at that point in the story.
+  Not in control      while you are dead, or while a menu, shop, question or cutscene of the game is open.
+  The game's own lamps are never blocked by the map.
 
 IF THE MAP DOES NOT OPEN
   Look in hunters_atlas\hunters_atlas.log. It names any missing file. If there is no log, ReShade did not start: check steps 2 to 4.
@@ -82,8 +92,6 @@ CREDITS
   after the "Bloodborne World Map" by
   ReShade                             Patrick Mours (crosire)         https://reshade.me
   Dear ImGui                          Omar Cornut and contributors    https://github.com/ocornut/imgui
-  The Lantern add-on, the turning view, the cursor, the level control, the exit fix and the redrawn maps were made with an AI
-  (Claude, by Anthropic).
 
 LICENCE  The code is GPL-2.0-or-later. The source is in hunters_atlas\source; source\build\CHANGES.txt lists what was changed.
-  The maps and pictures are MikeTat1988's: see licenses\THIRD-PARTY.txt.
+  The maps were redrawn for this mod. The background, the icons and some data files are MikeTat1988's: see licenses\THIRD-PARTY.txt.

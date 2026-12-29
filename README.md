@@ -24,14 +24,24 @@ Everything else is the same in both. In this repository, the second version is t
 - **Gates:** a red padlock marks the ones that are still closed, a green open padlock the ones you have opened
 - **Filter list:** tick what you want to see. Lamps, boss lamps, bosses, NPCs, hostile hunters, Chime Maidens (in Yahar'gul), enemies with one-time drops, weapons and attire, keys and badges, runes, blood gems, bloodstones, Insight, Coldblood, vials and bullets, consumables, ritual materials, notes, gates and ladders. Items you have picked up disappear by themselves, and so do the Chime Maidens you kill, until you rest or die
 - **World map:** zoom out and the area flows into a map of the whole world. Places where you have not lit a lamp yet are only dark, blurry smudges without names. Arrows show where passages lead. Point at an unlocked place and zoom in to open it
-- **Turning view:** press **X** to put the way your hunter faces at the top. Names and icons stay upright, and the compass marks north
+- **Rotating map:** press **X** and the map turns with you, so the way you face is always up. Names and icons stay upright, and the compass marks north
 - **Cursor:** move it with the left stick onto anything on the map to see what it is
 - **Levels:** each area has two to five, and lighter floors are higher. The map follows the level you are on, or pick one with left and right on the D-pad
 - Stays out of the way: Back and M don't open the map over menus, shops or cutscenes
 - Uses the game's own menu sounds and title font, read from your copy of the game
 - Works in SDR and HDR
 
-**Lamp travel is optional and off by default.** You can only turn it on or off in the Hunter's Dream, so it's a choice you make before you set out. When it's on, point at any lamp you have lit, press A and confirm. You also wake up there if you die. It doesn't work during boss fights, while enemies are after you, or to a lamp where a hostile hunter is waiting.
+**Lamp travel is optional and off by default.** You can only turn it on or off in the Hunter's Dream, so it's a choice you make before you set out. When it's on, point at any lamp you have lit, press A and confirm. You also wake up there if you die.
+
+**When it won't let you travel**, so it can't be used to escape:
+
+- **Boss fights:** while a boss's health bar is on the screen
+- **Enemies after you:** while an enemy within 40 metres is fighting you. Enemies that haven't noticed you, that are fighting something else, or that are further away don't count. Kill it or get away from it, and you can travel again
+- **A hostile hunter waiting at the lamp:** the Grand Cathedral while the Bloody Crow or a hostile Eileen is there, and the Tomb of Oedon while Henryk is there. Otherwise you would arrive in the middle of a fight you can't leave. Once they are gone, the lamp works again
+- **A lamp you can't use:** one you haven't lit, or one that is out of use at that point in the story
+- **Not in control:** while you are dead, or while a menu, shop, question or cutscene of the game is open
+
+The map tells you why when you try. The game's own lamps are never blocked by the map.
 
 The map changes no game files. It only reads the game's memory, with two exceptions that call the game's own functions: lamp travel, and taking a map in the Find the Maps version, which is noted in your save.
 
@@ -61,9 +71,9 @@ The map changes no game files. It only reads the game's memory, with two excepti
 
 ![Cursor](images/cursor.jpg)
 
-**Turning view**
+**Rotating map**
 
-![Turning view](images/turning-view.jpg)
+![Rotating map](images/turning-view.jpg)
 
 **Chime Maidens**
 
@@ -140,9 +150,5 @@ You only need this if you want to change the code: the built add-on is in the re
 - **Awaken**: [Lantern Engine](https://github.com/Awakenchan/LanternEngine)
 - **crosire**: [ReShade](https://reshade.me)
 - **Omar Cornut and contributors**: [Dear ImGui](https://github.com/ocornut/imgui)
-
-MikeTat1988 also has a [complete Lantern edition of Hunter's Atlas](https://github.com/MikeTat1988/HuntersAtlas), built on Lantern 0.9.37.
-
-**AI disclosure:** the Lantern add-on, the turning view, the cursor, the level control, the filter list, the lamp travel switch, the padlocks on gates, the maps to find, the redrawn maps, the world map, the fixes and this page were made with an AI (Claude, by Anthropic).
 
 **Licence:** the code is GPL-2.0-or-later, see [LICENSE](LICENSE).

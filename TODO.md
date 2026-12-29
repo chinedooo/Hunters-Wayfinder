@@ -21,7 +21,7 @@ Copy this list for the port being tested. Use a copy of the save.
 - [ ] The game starts with the add-on, and `hunters_atlas.log` shows no errors
 - [ ] The map opens and closes with Back, M and the Map tile
 - [ ] The hunter's position and direction are right
-- [ ] Zoom, world map, cursor, levels and turning view work
+- [ ] Zoom, world map, cursor, levels and rotating map work
 - [ ] The filter list works, and items that were picked up disappear
 - [ ] Gates show the right padlock
 - [ ] The map stays closed over menus, shops and cutscenes
