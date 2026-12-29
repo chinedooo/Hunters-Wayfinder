@@ -15,6 +15,8 @@ This add-on runs in current versions of Lantern Engine and can turn the map to m
 - **Hunters-Wayfinder-for-Lantern-1.0**: an area shows on the map once you have lit one of its lamps
 - **Hunters-Wayfinder-for-Lantern-1.0-Find-the-Maps**: each area's map lies somewhere in the area, off the main path, and glows purple. Find it and press A to take it, and the game saves. Until then the area is only a dark smudge. If you beat the area's main boss first, its map opens too
 
+![Find the Maps: a map glows purple](images/map-to-find.jpg)
+
 Everything else is the same in both. In this repository, the second version is the first one plus the files in [`find-the-maps`](find-the-maps).
 
 ## What it does
@@ -46,6 +48,10 @@ The map tells you why when you try. The game's own lamps are never blocked by th
 The map changes no game files. It only reads the game's memory, with two exceptions that call the game's own functions: lamp travel, and taking a map in the Find the Maps version, which is noted in your save.
 
 ## Pictures
+
+**Find the Maps: a map taken**
+
+![Find the Maps: a map taken](images/map-found.jpg)
 
 **Central Yharnam**
 
