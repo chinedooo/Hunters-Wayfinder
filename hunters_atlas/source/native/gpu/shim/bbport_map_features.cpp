@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Changed 2026-12-29 for Hunter's Atlas for Lantern Engine (the filter list, bosses, people, enemies and notes). See build/CHANGES.txt.
+// Changed 2026-12-29 for Hunter's Atlas for Lantern Engine (the filter list, bosses, people, enemies, notes and opened gates). See build/CHANGES.txt.
 #include "bbport_map_features.h"
 #include "map_filter.h"
 #include <SDL3/SDL.h>
@@ -159,6 +159,15 @@ std::vector<Pickup> Pickups(const std::string& area) {
         if(!out.category.empty())result.push_back(std::move(out));
     }
     return result;
+}
+int GateOpened(const std::string& area,float x,float y,float z) {
+    const auto a=areas.find(area);if(a==areas.end()||!a->contains("gates"))return -1;
+    for(const auto& gate:(*a)["gates"]) {
+        const auto& p=gate["pos"];if(std::abs(p[0].get<float>()-x)>.1f||std::abs(p[1].get<float>()-y)>.1f||std::abs(p[2].get<float>()-z)>.1f)continue;
+        int opened=-1;for(const auto& id:gate["opened"])opened=std::max(opened,flag(id.get<unsigned>()));
+        return opened;
+    }
+    return -1;
 }
 std::vector<Spot> Spots(const std::string& area) {
     std::vector<Spot> result;if(!items||!valid)return result;

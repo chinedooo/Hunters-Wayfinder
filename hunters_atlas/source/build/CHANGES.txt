@@ -51,7 +51,7 @@ Changes to the map files (maps-baked, from Hunters-Atlas-3.1-Lantern.zip)
 - maps\world.json and art\world.bbra are new: where each place lies on the world map, its name, the passages, and one picture of each place, drawn from the
   same navigation.a3z. All places of Yharnam lie where the game has them; places apart from it were put beside the passage that leads there. Where the
   passages start and end was read from the game's own event files. The idea of the arrows and the two lamps is from the map by Filipe Ramos.
-- art\icons.bbra has two more pictures, the lit lamp and the boss lamp: the lantern of that sheet, tinted purple and red, with a glow. Which lamps are boss lamps is listed in world.json.
+- art\icons.bbra has four more pictures. Two are the gate of that sheet with a red closed or a green open padlock. Two are the lit lamp and the boss lamp: the lantern of that sheet, tinted purple and red, with a glow. Which lamps are boss lamps is listed in world.json.
 - maps\features.json now has every item that lies in the 16 areas, not only vials, Insight, equipment and Coldblood, and also bosses, people, hostile hunters,
   the Chime Maidens, enemies that carry something once, and notes. Positions, names, amounts and the flags that say what was taken or defeated were read from the game's own files
   (.msb, .emevd, gameparam, item and menu texts). Things that swap in New Game+ or appear later in the story are shown by the game's own flags.
@@ -59,6 +59,8 @@ Changes to the map files (maps-baked, from Hunters-Atlas-3.1-Lantern.zip)
 
 - Lamp travel is a choice (compact\lamp_travel.h, bbport_map.cpp), off at first and kept in config\settings.ini (lamp_travel). It can only be changed
   while the hunter stands in the Hunter's Dream. When it is on, the card of a lit lamp offers it, and a question comes before the journey.
+- Gates show whether they were opened (bbport_map.cpp, bbport_map_features.cpp). maps\features.json lists the game's own records for each gate,
+  taken from the game's event scripts and object data. A gate without a known record keeps the plain picture.
 
 New in the folder lantern
 - Lamp travel in lantern.cpp follows runtime_atlas_state.c: the same three functions of the game, called where the game reads its controller.

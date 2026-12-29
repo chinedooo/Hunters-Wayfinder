@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (lamp marks, world map). See build/CHANGES.txt.
+// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (lamp marks, gate marks, world map). See build/CHANGES.txt.
 #include "bbport_map_art.h"
 #include "bbport_map_static.h"
 #include "bbport_atlas_paths.h"
@@ -126,7 +126,7 @@ void ForgetTexture(Texture& texture) {
 int IconIndex(const char* name) {
     static constexpr const char* names[] = {
         "lamp", "ladder", "talk", "gate", "player", "compass",
-        "X", "Y", "B", "LS", "LB", "RB", "lamp-lit", "lamp-boss"
+        "X", "Y", "B", "LS", "LB", "RB", "lamp-lit", "lamp-boss", "gate-closed", "gate-open"
     };
     if (!name) return -1;
     for (int i = 0; i < int(std::size(names)); ++i)

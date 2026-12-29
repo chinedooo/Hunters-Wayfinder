@@ -35,6 +35,7 @@ CONTROLS
   Travel to a lamp    off at first. Only in the Hunter's Dream: go up past the top of the list to "Lamp travel" and press A, or click it.
                       Then, anywhere: point at a lit lamp and press A (or click). You also wake up there if you die.
                       Not during boss fights, and not while enemies are after you.
+  Gates               a red closed padlock: still closed. A green open padlock: you have opened it.
   Change level        D-pad left and right, or the left and right arrow keys: step through Auto and the levels of the area (1 is the lowest).
                       Auto follows the level you are on.
   Turning view        X, or R: north up, or the way your hunter faces up. The map remembers your choice.

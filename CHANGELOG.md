@@ -2,6 +2,11 @@
 
 The add-on by version, newest first. More detail is in `hunters_atlas/source/build/CHANGES.txt`.
 
+## 0.10: Padlocks on gates
+
+- A red padlock marks a gate that is still closed, a green open padlock one that has been opened.
+- Pointing at a gate says which it is. The state is read from the game's own records.
+
 ## 0.9: Optional lamp travel
 
 - Travel to any lit lamp from the map. It is off by default.
