@@ -86,7 +86,7 @@ The map changes no game files. It only reads the game's memory, with two excepti
 ## You need
 
 - Bloodborne 1.09 (CUSA00207)
-- Lantern Engine, in a folder whose path has no spaces. Made and tested on 0.9.44-beta.1; other versions are untested
+- Lantern Engine. Made and tested on 0.9.44-beta.1; other versions are untested
 - [ReShade 6.9.1 with full add-on support](https://reshade.me)
 - Offline play. This was not made or tested for online play
 
@@ -96,13 +96,13 @@ Close the game and the launcher first.
 
 1. [Download](https://github.com/chinedooo/Hunters-Wayfinder/releases/latest) one of the two zips and extract it into your Lantern Engine folder.
 1. Open the ReShade setup file with 7-Zip instead of running it, and copy **ReShade64.dll** into **hunters_atlas_lantern**.
-1. Double-click **Copy Extra variables line.cmd** in that folder. It tells you if something is missing and copies the line you need, with your own folder in it.
+1. Double-click **Copy Extra variables line.cmd** in that folder. It tells you if something is missing and copies the line you need.
 1. In Lantern Engine, go to Settings > Diagnostics > Log, capture and extra variables. Paste the line into **Extra variables** and play.
 
-The line looks like this, all in one line, with your own Lantern Engine folder instead of C:\LanternEngine:
+The line is the same for everyone, wherever your Lantern Engine folder is:
 
 ```
-VK_INSTANCE_LAYERS=VK_LAYER_reshade VK_ADD_LAYER_PATH=C:\LanternEngine\hunters_atlas_lantern RESHADE_BASE_PATH_OVERRIDE=C:\LanternEngine\hunters_atlas_lantern
+VK_INSTANCE_LAYERS=VK_LAYER_reshade VK_ADD_LAYER_PATH=..\hunters_atlas_lantern RESHADE_BASE_PATH_OVERRIDE=..\hunters_atlas_lantern
 ```
 
 **To remove it:** clear the Extra variables line, then delete the two folders.
