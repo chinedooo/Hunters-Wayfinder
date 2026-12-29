@@ -11,18 +11,23 @@ YOU NEED
   ReShade 6.9.1 is included. You do not have to download or run it.
   Offline play. This was not made or tested for online play.
 
-INSTALL  (game and launcher closed)
-  1. Extract this download. Put the two extracted folders into your Lantern Engine folder, next to Lantern Engine.exe:
+INSTALL
+  Close the game and Lantern Engine first.
+
+  1. Extract this download. Put the two extracted folders, hunters_atlas and hunters_atlas_lantern, into your Lantern Engine folder.
+  2. Optional: in hunters_atlas_lantern, double-click "Check installation.cmd". It checks that everything was put in the right place.
+  3. Copy this line. It is the same for everyone, wherever your Lantern Engine folder is:
+
+VK_INSTANCE_LAYERS=VK_LAYER_reshade VK_ADD_LAYER_PATH=..\hunters_atlas_lantern RESHADE_BASE_PATH_OVERRIDE=..\hunters_atlas_lantern
+
+  4. Start Lantern Engine and go to Settings > Diagnostics > Log, capture and extra variables. Click into the "Extra variables" box and
+     paste the line that you copied in step 3. If something is already there, keep it and add the line after a space. Then start the game.
+
+  After step 1, it should look like this:
        Lantern Engine folder
          Lantern Engine.exe
-         hunters_atlas\           the map
-         hunters_atlas_lantern\   the add-on
-  2. Optional: double-click "Check installation.cmd" in hunters_atlas_lantern. It only checks that everything was put in the right place, and
-     changes nothing.
-  3. Copy this line (select it and press Ctrl+C). It is the same for everyone, wherever your Lantern Engine folder is:
-       VK_INSTANCE_LAYERS=VK_LAYER_reshade VK_ADD_LAYER_PATH=..\hunters_atlas_lantern RESHADE_BASE_PATH_OVERRIDE=..\hunters_atlas_lantern
-  4. Start Lantern Engine, open Settings > Diagnostics > Log, capture and extra variables, click into the "Extra variables" box, press
-     Ctrl+V to paste the line, and play. If you already have something there, keep it and add the line after a space.
+         hunters_atlas
+         hunters_atlas_lantern
 
   Already using ReShade with Lantern? Do not add a second line. Put hunters_atlas.addon64 in your ReShade add-on folder and
   HuntersAtlas.fx with your shaders. The add-on's folder must sit next to hunters_atlas.
