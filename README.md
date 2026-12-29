@@ -95,7 +95,8 @@ The map changes no game files. It only reads the game's memory, with two excepti
 Close the game and Lantern Engine first.
 
 1. [Download](https://github.com/chinedooo/Hunters-Wayfinder/releases/latest) one of the two zips and extract it. Put the two extracted folders, **hunters_atlas** and **hunters_atlas_lantern**, into your Lantern Engine folder, next to **Lantern Engine.exe**.
-1. In **hunters_atlas_lantern**, double-click **Copy Extra variables line.cmd**. It copies the line you need to your clipboard, as if you had pressed Ctrl+C, so you can paste it in step 3. If something is wrong, it tells you what and copies nothing. You can also copy the line below by hand.
+1. Optional: in **hunters_atlas_lantern**, double-click **Check installation.cmd**. It only checks that everything was put in the right place, and changes nothing.
+1. Copy the line below: select it and press Ctrl+C.
 1. Start Lantern Engine and go to **Settings > Diagnostics > Log, capture and extra variables**. Click into the **Extra variables** box and press Ctrl+V to paste the line. If something is already there, keep it and add the line after a space. Then start the game.
 
 After step 1, it should look like this:
@@ -107,7 +108,7 @@ Lantern Engine folder
 └─ hunters_atlas_lantern
 ```
 
-The line is the same for everyone, wherever your Lantern Engine folder is:
+The line to copy. It is the same for everyone, wherever your Lantern Engine folder is:
 
 ```
 VK_INSTANCE_LAYERS=VK_LAYER_reshade VK_ADD_LAYER_PATH=..\hunters_atlas_lantern RESHADE_BASE_PATH_OVERRIDE=..\hunters_atlas_lantern
