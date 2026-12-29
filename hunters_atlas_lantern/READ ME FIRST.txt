@@ -1,37 +1,34 @@
 HUNTER'S ATLAS FOR LANTERN ENGINE 1.0   (map only, no lamp travel)
 
 Hunter's Atlas was made by MikeTat1988. This puts his map into current versions of Lantern Engine as an add-on, with a view that turns
-to the way your hunter faces. The maps, pictures and font are NOT in this download: they come from MikeTat1988's own download.
+to the way your hunter faces. The maps are included. They were cleaned up: places you cannot reach are gone and the outlines are smooth.
 
 YOU NEED
   Bloodborne 1.09 (CUSA00207), and Lantern Engine in a folder whose path has no spaces. Made and tested on Lantern 0.9.44-beta.1.
-  Hunters-Atlas-3.1-Lantern.zip by MikeTat1988 (370 MB):
-      https://github.com/MikeTat1988/HuntersAtlas/releases/tag/v3.1-launchers
-  ReShade WITH FULL ADD-ON SUPPORT:   https://reshade.me      (made and tested with 6.8.0; newer versions are untested)
+  ReShade 6.9.1 WITH FULL ADD-ON SUPPORT:   https://reshade.me
   Offline play. This was not made or tested for online play.
 
 INSTALL  (game and launcher closed)
   1. Extract this download into your Lantern Engine folder. You now have, side by side:
-       hunters_atlas\           the map's folder
+       hunters_atlas\           the map
        hunters_atlas_lantern\   the add-on
-  2. Open Hunters-Atlas-3.1-Lantern.zip, go into its folder "atlas" and copy these two folders into hunters_atlas:
-       maps-baked
-       reference
-     Nothing else from that zip is needed. Do not copy its other files over your Lantern Engine: they belong to an older version.
-  3. Do not run the ReShade setup. Open it as an archive with 7-Zip and copy ReShade64.dll from it into hunters_atlas_lantern
-  4. Double-click "Copy Extra variables line.cmd" in hunters_atlas_lantern. It says if something is missing and copies one line.
-  5. In Lantern Engine, open Settings > Diagnostics > Log, capture and extra variables, paste the line into "Extra variables", and play.
+  2. Do not run the ReShade setup. Open it as an archive with 7-Zip and copy ReShade64.dll from it into hunters_atlas_lantern
+  3. Double-click "Copy Extra variables line.cmd" in hunters_atlas_lantern. It says if something is missing and copies the line you need.
+  4. In Lantern Engine, open Settings > Diagnostics > Log, capture and extra variables, paste the line into "Extra variables", and play.
+     The line looks like this, all in one line, with your own Lantern Engine folder instead of C:\LanternEngine:
+       VK_INSTANCE_LAYERS=VK_LAYER_reshade VK_ADD_LAYER_PATH=C:\LanternEngine\hunters_atlas_lantern RESHADE_BASE_PATH_OVERRIDE=C:\LanternEngine\hunters_atlas_lantern
      If you already have something there, keep it and add the line after a space.
 
   Already using ReShade with Lantern? Do not add a second line. Put hunters_atlas.addon64 in your ReShade add-on folder and
   HuntersAtlas.fx with your shaders. The add-on's folder must sit next to hunters_atlas.
 
 CONTROLS
-  Open or close       tap View (Back), or M, or the Map tile in the pause menu. Hold View for Gestures.
-  Move the map        either stick, or drag with the mouse
+  Open or close       tap Back, or M, or the Map tile in the pause menu. Hold Back for Gestures.
+  See what it is      left stick: moves a cursor. Put it, or the mouse, on a pickup, lamp, ladder, gate or NPC to see its name.
+  Move the map        right stick, or drag with the mouse
   Zoom                LT and RT, or the mouse wheel
   Centre on you       Y, or Home
-  Upper, lower level  D-pad or arrow keys: up or left for Upper, down or right for Lower. Auto picks the level you are on.
+  Upper, lower level  D-pad left and right, or the left and right arrow keys: step through Auto, Lower and Upper. Auto picks the level you are on.
   Turning view        X, or R: north up, or the way your hunter faces up. The map remembers your choice.
   Close               B, or Esc
 
@@ -43,22 +40,23 @@ GOOD TO KNOW
   It only reads the game's memory. It changes no game, save or Lantern file.
   Lamps added by other mods may be missing from the map.
   After you open a page of the pause menu (Inventory, Gear, System), the Map tile is gone until you open the pause menu again.
-  View and M do not open the map while a menu, shop or question of the game is open, or during a cutscene. In the pause menu, use the
+  Back and M do not open the map while a menu, shop or question of the game is open, or during a cutscene. In the pause menu, use the
   Map tile. If one of the game's menus opens while the map is up, the map closes.
 
 IF THE MAP DOES NOT OPEN
-  Look in hunters_atlas\hunters_atlas.log. It names any missing file. If there is no log, ReShade did not start: check steps 3 to 5.
+  Look in hunters_atlas\hunters_atlas.log. It names any missing file. If there is no log, ReShade did not start: check steps 2 to 4.
   If the game does not start any more, clear the Extra variables line. That switches everything here off.
 
 REMOVE  clear the Extra variables line, then delete hunters_atlas and hunters_atlas_lantern.
 
 CREDITS
-  Hunter's Atlas: map, art and code   MikeTat1988 and contributors    https://github.com/MikeTat1988/HuntersAtlas
+  Hunter's Atlas: maps, art and code  MikeTat1988 and contributors    https://github.com/MikeTat1988/HuntersAtlas
   bbport, which it was first made for  Supermedo and contributors     https://github.com/Supermedo/bloodborne_pc
   Lantern Engine                      Awaken                          https://github.com/Awakenchan/LanternEngine
   ReShade                             Patrick Mours (crosire)         https://reshade.me
   Dear ImGui                          Omar Cornut and contributors    https://github.com/ocornut/imgui
-  The Lantern add-on, the turning view, the level control and the exit fix were written with an AI (Claude, by Anthropic).
+  The Lantern add-on, the turning view, the cursor, the level control, the exit fix and the map clean-up were made with an AI
+  (Claude, by Anthropic).
 
-LICENCE  GPL-2.0-or-later. The source is in hunters_atlas\source; source\build\CHANGES.txt lists what was changed.
-Not affiliated with Sony or FromSoftware.
+LICENCE  The code is GPL-2.0-or-later. The source is in hunters_atlas\source; source\build\CHANGES.txt lists what was changed.
+  The maps and pictures are MikeTat1988's: see licenses\THIRD-PARTY.txt.

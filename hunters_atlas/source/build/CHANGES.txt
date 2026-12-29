@@ -8,18 +8,34 @@ Changes to the map
 - Turning view: the way the hunter faces is up. X (Square), R or a click on the footer switches it; settings.ini remembers it (facing_up).
   The map is turned in vector.vert. vector_shader.h was changed by hand to match, as no shader compiler was at hand.
   X used to switch the height shading. None of the 16 maps has it; H still switches it.
-- The compass turns too and then shows an N. The footer says LS/RS for Pan: the Lantern add-on lets either stick move the map.
-- Level control: the D-pad or the arrow keys move along the passage view buttons and start again after the last one. The buttons are now in the
-  order Upper, Auto, Lower (they were Auto, Upper, Lower), so up or left leads to Upper and down or right to Lower. The map key says so.
+- The compass turns too and then shows an N.
+- Cursor: the left stick now moves the cursor without lamp travel too. It shows once the stick is used and goes away with Recenter. Pushed against the
+  edge it moves the map, and zooming keeps what is under it in place. The nearest pickup, lamp, ladder, gate or NPC gets a ring and a card with
+  its name, for the mouse too; these were plain tooltips, and with a controller only pickups and lamps had one. Without lamp travel, lamps show just their name.
+- Level control: left and right on the D-pad or the arrow keys move along the passage view buttons and start again after the last one. The buttons are now in the
+  order Auto, Lower, Upper (they were Auto, Upper, Lower). The map key says so.
+- Moving the map with the right stick: about three times as fast at 1440p, and the same share of the screen at every size. A slight push is still slow.
+- An area name that is too long for its line is now shrunk to fit and centred (Byrgenwerth).
 - Closing the game while an area was still loading left it running unseen, for ever. The loading jobs are now never waited for at the very end.
+
+Changes to the map files (maps-baked, from Hunters-Atlas-3.1-Lantern.zip)
+- navigation.a3z of all 16 areas was rebuilt. Floor the hunter cannot reach was taken out: treetops, roofs, water far below, planes outside the
+  walls. What counts as reachable was worked out from the game's own path data (.nva, .nvmhktbnd), its solid ground, and where its lamps,
+  pickups, ladders, gates, characters and enemies stand; doubtful places were looked at one by one and kept if unsure. Cracks, notches and
+  small holes were closed, and the outlines smoothed. Every lamp, pickup, ladder, gate and character still stands on drawn floor.
+  One ledge in Cainhurst that has a pickup was added. Crossings with less than two metres of headroom are no longer shown as separate levels.
+- base.a3z keeps only the height of each level, and the hatch files were left out: maps with illustrated floors never draw them.
+- The checksums (manifest.json, atlas2-index.json) were renewed; the one of the index is in lantern.cpp.
+- The files in maps and art are unchanged. art\native-font.ttf is not included: the font is read from your copy of the game.
 
 New in the folder lantern
 - lantern.cpp: a ReShade add-on that runs the map in Lantern Engine. It reads the game the way runtime_map.c, runtime_atlas_state.c and
   runtime_atlas_release.h of Hunter's Atlas do, and changes nothing in it. Lamp travel is not offered.
-  View and M do not open the map while a menu, shop or question of the game is open or a cutscene plays, and the map closes when one starts.
+  Back and M do not open the map while a menu, shop or question of the game is open or a cutscene plays, and the map closes when one starts.
   Whether a window is open is read as the game's own menu check does it. Where the cutscene state is was found in Lantern Engine's source
   (loading.cpp) and checked in the game's own code; no code was taken from there.
 - map.cpp: starts the map and hands it pictures, buttons, keys and the mouse.
+- font.h: reads the game's own title font (menu\<language>\font.gfx) from your copy of the game.
 - HuntersAtlas.fx: puts the map over the game's picture.
 
 Built with GCC 16 (build.sh). inc\, sha256.c and unzip.cpp stand in for SDL3's, OpenSSL's and zlib's headers and code. Also needed, not

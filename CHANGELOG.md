@@ -2,6 +2,14 @@
 
 The add-on by version, newest first. More detail is in `hunters_atlas/source/build/CHANGES.txt`.
 
+## 0.3: A cursor, cleaned-up maps and the game's own font
+
+- Cursor: move it with the left stick onto a pickup, lamp, ladder, gate or NPC to see its name.
+- Left and right on the D-pad change the level, in the order Auto, Lower, Upper.
+- Moving the map with the right stick is about three times as fast.
+- The maps are included. Floor the hunter cannot reach (treetops, roofs, deep water) was taken out.
+- The title font is read from the player's own copy of the game instead of being shipped.
+
 ## 0.2: Level control on the D-pad, and no map over menus
 
 - The D-pad or the arrow keys step through the passage views, so the level can be picked without a mouse.

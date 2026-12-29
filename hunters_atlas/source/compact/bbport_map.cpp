@@ -74,6 +74,8 @@ std::atomic<bool> pad_armed{false};
 std::atomic<int> zoom_request{0},zoom_held{0};
 uint64_t zoom_repeat=0;
 float cursor_u=.5f,cursor_v=.5f;
+// The cursor shows once the left stick has moved it. cursor_on: it is on something that has a name.
+bool cursor_active=false,cursor_on=false;
 int selected_destination=-1,travel_dialog=-1;
 bool travel_monitor=false;
 bool map_dragged=false;
@@ -249,20 +251,20 @@ void Fit() {
     follow=false;
 }
 void Recenter() {
-    preview_active=false;preview_area=-1;selected_destination=-1;cursor_u=cursor_v=.5f;
+    preview_active=false;preview_area=-1;selected_destination=-1;cursor_u=cursor_v=.5f;cursor_active=cursor_on=false;
     const int current=CurrentArea();
     selected=current;follow=true;zoom=9.0f*MapUiScale();zoom_ui_scale=MapUiScale();
     if(selected>=0){cx=location.x;cz=location.z;Load(areas[selected]);}
 }
 void ToggleFacing(){facing_up=!facing_up;Save();}
-// The level shown where passages cross: one button further along the row Upper, Auto, Lower.
+// The level shown where passages cross: one button further along the row Auto, Lower, Upper.
 void StepLevel(int step){if(BbMapStatic::Illustrated()){StepPassageView(step);runtime_audio_menu_event(0);}}
 void SetOpen(bool value) {
     std::lock_guard<std::recursive_mutex> map_guard(map_mutex);
     open=enabled && value;padx=pady=0;
     pointer_x=pointer_y=0;cycle_request=0;confirm_request=false;back_request=false;
     pad_armed=false;zoom_request=zoom_held=0;turn_snap=true;
-    cursor_u=cursor_v=.5f;selected_destination=-1;travel_dialog=-1;
+    cursor_u=cursor_v=.5f;cursor_active=cursor_on=false;selected_destination=-1;travel_dialog=-1;
     if(open){runtime_map_location(&location);Recenter();preview_active=false;preview_area=-1;}
 }
 int AutoLayerV1(const Area& a) {
@@ -352,9 +354,9 @@ void MappedPad(unsigned rising,unsigned char lx,unsigned char ly,unsigned char r
     if(travel_dialog<0 && (rising&0x1000u))Recenter();
     if(travel_dialog<0 && (rising&0x8000u))ToggleFacing();
     // D-pad: up or left, down or right. A thumb that slips onto a second direction does not count twice.
-    if(const unsigned way=rising&0xf0u;travel_dialog<0 && way && (held&0xf0u)==way){
-        if(way==0x10u||way==0x80u)StepLevel(-1);
-        if(way==0x40u||way==0x20u)StepLevel(1);
+    if(const unsigned way=rising&0xa0u;travel_dialog<0 && way && (held&0xa0u)==way){
+        if(way==0x80u)StepLevel(-1);
+        if(way==0x20u)StepLevel(1);
     }
     if((held&0xc00u)!=0xc00u && (rising&0xc00u)==0x400u)cycle_request=-1;
     if((held&0xc00u)!=0xc00u && (rising&0xc00u)==0x800u)cycle_request=1;
@@ -560,8 +562,8 @@ bool HandleEvent(const SDL_Event& e) {
         if(open && (e.key.key==SDLK_EQUALS || e.key.key==SDLK_KP_PLUS)){zoom=std::min(25.f*MapUiScale(),zoom*1.25f);return true;}
         if(open && e.key.key==SDLK_HOME){Recenter();return true;}
         if(open && e.key.key==SDLK_R){ToggleFacing();return true;}
-        if(open && (e.key.key==SDLK_UP || e.key.key==SDLK_LEFT)){StepLevel(-1);return true;}
-        if(open && (e.key.key==SDLK_DOWN || e.key.key==SDLK_RIGHT)){StepLevel(1);return true;}
+        if(open && e.key.key==SDLK_LEFT){StepLevel(-1);return true;}
+        if(open && e.key.key==SDLK_RIGHT){StepLevel(1);return true;}
         if(open && e.key.key==SDLK_H){elevation_shading=!elevation_shading;return true;}
     }
     // Actual mapped controller input is routed once at runtime_pad's logical
@@ -599,7 +601,7 @@ void Draw() {
     const bool cancel_dialog=back_request.exchange(false);
     if(cancel_dialog && travel_dialog<0){Close();return;}
     const bool confirm=confirm_request.exchange(false),dialog_was_open=travel_dialog>=0;
-    int zoom_step=zoom_request.exchange(0);
+    int zoom_step=zoom_request.exchange(0);const float zoom_was=zoom;
     if(!dialog_was_open){if(zoom_step)zoom_repeat=SDL_GetTicks();else if(zoom_held&&SDL_GetTicks()-zoom_repeat>=180){zoom_step=zoom_held;zoom_repeat=SDL_GetTicks();}if(zoom_step)zoom=std::clamp(zoom*(zoom_step>0?1.25f:.8f),.15f*MapUiScale(),25.f*MapUiScale());}
     const int direction=cycle_request.exchange(0);
     const auto& destinations=BbMapFeatures::Destinations();
@@ -662,6 +664,7 @@ void Draw() {
         };
         auto bounds=glyphBounds(size);
         if(bounds.second-bounds.first>region_height*scale){size*=region_height*scale/(bounds.second-bounds.first);bounds=glyphBounds(size);extent=font->CalcTextSizeA(size,FLT_MAX,0,text.c_str());}
+        if(extent.x>limit&&size*limit/extent.x>=minimum*.5f*scale){size*=.99f*limit/extent.x;bounds=glyphBounds(size);extent=font->CalcTextSizeA(size,FLT_MAX,0,text.c_str());} // a long name shrinks to one centred line
         const float glyph_top=bounds.first;
         const float top=layout.y+visible_top*scale;
         if(extent.x>limit){size=std::min(minimum*.8f,region_height*.5f)*scale;draw->PushClipRect(at((1280-max_width)*.5f,visible_top-2),at((1280+max_width)*.5f,visible_top+region_height),true);draw->AddText(font,size,ImVec2(layout.x+(1280*scale-limit)*.5f,top),color,text.c_str(),nullptr,limit);draw->PopClipRect();}
@@ -682,10 +685,29 @@ void Draw() {
     if(hovered&&ImGui::IsMouseDragging(ImGuiMouseButton_Left))map_dragged=true;
     if(!dialog_was_open&&hovered&&ImGui::IsMouseDragging(ImGuiMouseButton_Left)){follow=false;const auto d=unturned(ImGui::GetIO().MouseDelta.x,ImGui::GetIO().MouseDelta.y);cx-=d.x/zoom;cz+=d.y/zoom;}
     if(!dialog_was_open&&hovered&&ImGui::GetIO().MouseWheel)zoom=std::clamp(zoom*std::pow(1.2f,ImGui::GetIO().MouseWheel),.15f*scale,25.0f*scale);
-    if(!dialog_was_open){cursor_u=std::clamp(cursor_u+pointer_x.load()*500*ImGui::GetIO().DeltaTime/std::max(1.f,canvas_size.x),0.f,1.f);cursor_v=std::clamp(cursor_v+pointer_y.load()*500*ImGui::GetIO().DeltaTime/std::max(1.f,canvas_size.y),0.f,1.f);}
-    const ImVec2 pointer=UsesControllerGlyphs()?ImVec2(origin.x+canvas_size.x*cursor_u,origin.y+canvas_size.y*cursor_v):ImGui::GetIO().MousePos;
-    if(!dialog_was_open&&(padx||pady)){follow=false;const auto d=unturned(padx,pady);cx+=d.x*350*ImGui::GetIO().DeltaTime/zoom;cz-=d.y*350*ImGui::GetIO().DeltaTime/zoom;}
+    const bool by_stick=UsesControllerGlyphs();const float frame_time=std::min(ImGui::GetIO().DeltaTime,.05f);
+    if(!dialog_was_open&&by_stick&&canvas_size.x>1&&canvas_size.y>1) {
+        const float px=pointer_x.load(),py=pointer_y.load(),push=std::hypot(px,py);
+        if(zoom_step&&cursor_active&&zoom!=zoom_was) { // what is under the cursor stays there
+            const auto d=unturned(canvas_size.x*(cursor_u-.5f),canvas_size.y*(cursor_v-.5f));const float by=1/zoom_was-1/zoom;
+            follow=false;cx+=d.x*by;cz-=d.y*by;
+        }
+        if(push>0) { // slower on something with a name; pushed against the edge, the cursor moves the map
+            cursor_active=true;const float step=580*scale*frame_time*std::pow(std::min(push,1.f),1.5f)*(cursor_on?.6f:1.f)/push,edge=26*scale;
+            const float x=canvas_size.x*cursor_u+px*step,y=canvas_size.y*cursor_v+py*step;
+            const float in_x=std::clamp(x,edge,canvas_size.x-edge),in_y=std::clamp(y,edge,canvas_size.y-edge);
+            cursor_u=in_x/canvas_size.x;cursor_v=in_y/canvas_size.y;
+            if(x!=in_x||y!=in_y){follow=false;const auto d=unturned(x-in_x,y-in_y);cx+=d.x/zoom;cz-=d.y/zoom;}
+        }
+    }
+    const ImVec2 pointer=by_stick?ImVec2(origin.x+canvas_size.x*cursor_u,origin.y+canvas_size.y*cursor_v):ImGui::GetIO().MousePos;
+    if(!dialog_was_open&&(padx||pady)){follow=false;const auto d=unturned(padx,pady);const float push=std::hypot(padx,pady),step=500*scale*frame_time*std::pow(std::min(push,1.f),1.5f)/(push*zoom);cx+=d.x*step;cz-=d.y*step;}
     auto project=[&](float x,float z){const float dx=(x-cx)*zoom,dy=-(z-cz)*zoom;return ImVec2(canvas_center.x+(dx*turn_cos-dy*turn_sin),canvas_center.y+(dx*turn_sin+dy*turn_cos));};
+    // Everything with a name within reach of the cursor or the mouse. The nearest one gets a ring and the card.
+    struct Find {ImVec2 at;float distance,ring;std::string text;ImU32 color;int shape;};
+    std::vector<Find> finds;std::string card;ImVec2 card_at;ImU32 card_color=0;int card_shape=-1;
+    const bool pointing=!dialog_was_open&&(by_stick?cursor_active:hovered&&!ImGui::IsMouseDragging(ImGuiMouseButton_Left));
+    auto touch=[&](ImVec2 p,float reach,float ring,const std::string& text,ImU32 color,int shape){if(!pointing)return;const float distance=std::hypot(pointer.x-p.x,pointer.y-p.y);if(distance<(by_stick?24.f:reach)*scale)finds.push_back({p,distance,ring*scale,text,color,shape});};
     float render_y=location.y;
     auto visible=[&](float minx,float minz,float maxx,float maxz){if(selected>=0&&(!BbMapFeatures::Revealed(areas[selected].id,(minx+maxx)*.5f,render_y,(minz+maxz)*.5f)||!BbMapFeatures::Revealed(areas[selected].id,minx,render_y,minz)||!BbMapFeatures::Revealed(areas[selected].id,maxx,render_y,maxz)))return false;const ImVec2 k[4]={project(minx,maxz),project(maxx,minz),project(minx,minz),project(maxx,maxz)};const auto [left,right]=std::minmax({k[0].x,k[1].x,k[2].x,k[3].x});const auto [top,bottom]=std::minmax({k[0].y,k[1].y,k[2].y,k[3].y});return !(right<origin.x||left>origin.x+canvas_size.x||bottom<origin.y||top>origin.y+canvas_size.y);};
     auto outline=[&](const std::vector<Point>& ring,ImU32 color,float width){for(size_t i=0;i<ring.size();++i){const auto a=ring[i],b=ring[(i+1)%ring.size()];if(visible(std::min(a.x,b.x),std::min(a.z,b.z),std::max(a.x,b.x),std::max(a.z,b.z)))draw->AddLine(project(a.x,a.z),project(b.x,b.z),color,width);}};
@@ -800,7 +822,7 @@ void Draw() {
         }
         if(BbMapStatic::Enabled()&&BbMapStatic::Mode()!=1)BbMapStatic::Draw(draw,a.id,active,canvas_center,canvas_size,cx,cz,zoom,BbMapStatic::Mode()==2?.5f:1.f,elevation_shading,scale,map_turn);
         const float marker_height=active>=0?a.layers[active].span:6.0f;
-        auto marker=[&](float x,float y,float z,const std::string& kind,const std::string& name){const auto p=project(x,z);if(p.x<origin.x-22*scale||p.y<origin.y-22*scale||p.x>origin.x+canvas_size.x+22*scale||p.y>origin.y+canvas_size.y+22*scale)return;if(illustrated?!BbMapStatic::PassageMarkerVisible(x,y,z):(active>=0&&std::abs(y-a.layers[active].anchor)>std::max(6.0f,marker_height*1.4f)))return;const char* icon=kind=="lamp"?"lamp":kind=="ladder"?"ladder":kind=="gate"?"gate":"talk";BbMapArt::DrawIcon(draw,icon,p,32.0f*scale);if(hovered&&std::hypot(ImGui::GetIO().MousePos.x-p.x,ImGui::GetIO().MousePos.y-p.y)<18.0f*scale){if(kind=="gate")ImGui::SetTooltip("%s\nOpenable gate / door\nMay require unlocking; status is not tracked.",name.c_str());else ImGui::SetTooltip("%s",name.c_str());}};
+        auto marker=[&](float x,float y,float z,const std::string& kind,const std::string& name){const auto p=project(x,z);if(p.x<origin.x-22*scale||p.y<origin.y-22*scale||p.x>origin.x+canvas_size.x+22*scale||p.y>origin.y+canvas_size.y+22*scale)return;if(illustrated?!BbMapStatic::PassageMarkerVisible(x,y,z):(active>=0&&std::abs(y-a.layers[active].anchor)>std::max(6.0f,marker_height*1.4f)))return;const char* icon=kind=="lamp"?"lamp":kind=="ladder"?"ladder":kind=="gate"?"gate":"talk";BbMapArt::DrawIcon(draw,icon,p,32.0f*scale);touch(p,18,18,kind=="gate"?name+"\nMay require unlocking; status is not tracked.":name,paper,-1);};
         for(size_t i=0;i<destinations.size();++i) {
             const auto& d=destinations[i];if(d.area!=a.id)continue;
             // Lamps are destinations across all displayed storeys. Filtering by
@@ -809,7 +831,8 @@ void Draw() {
             if(illustrated&&!BbMapStatic::PassageMarkerVisible(d.x,d.y,d.z))continue;
             const auto p=project(d.x,d.z);if(p.x<origin.x||p.y<origin.y||p.x>origin.x+canvas_size.x||p.y>origin.y+canvas_size.y)continue;
             drawn_lamps.push_back({{"name",d.name},{"available",d.available},{"x",p.x},{"y",p.y}});
-            const bool pointer_near=std::hypot(pointer.x-p.x,pointer.y-p.y)<20*scale;
+            const bool pointer_near=BbMapFeatures::TravelEnabled()&&std::hypot(pointer.x-p.x,pointer.y-p.y)<20*scale;
+            if(!BbMapFeatures::TravelEnabled())touch(p,20,20,d.available?d.name:d.name+"\nLocked or currently unavailable",paper,-1);
             if(d.available&&(selected_destination==int(i)||pointer_near))draw->AddCircle(p,20*scale,IM_COL32(233,206,143,220),32,1.5f*scale);
             BbMapArt::DrawIcon(draw,"lamp",p,32*scale,0,d.available?IM_COL32_WHITE:IM_COL32(100,100,100,125));
             if((pointer_near || (confirm&&selected_destination==int(i)))&&!dialog_was_open&&(UsesControllerGlyphs()||hovered||confirm)) {
@@ -824,10 +847,28 @@ void Draw() {
             const auto p=project(pickup.x,pickup.z);if(p.x<origin.x||p.y<origin.y||p.x>origin.x+canvas_size.x||p.y>origin.y+canvas_size.y)continue;
             const ImU32 color=pickup.category=="healing"?IM_COL32(230,81,76,255):pickup.category=="insight"?IM_COL32(189,121,234,255):pickup.category=="equipment"?IM_COL32(93,172,242,255):IM_COL32(235,193,79,255);
             draw->AddCircleFilled(p,4.1f*scale,IM_COL32(20,22,24,255),12);if(illustrated)IllustratedPickupSymbol(draw,p,3.f*scale,color,pickup.category=="healing"?0:pickup.category=="insight"?1:pickup.category=="equipment"?2:3);else draw->AddCircleFilled(p,3.f*scale,color,12);
-            if(!dialog_was_open&&std::hypot(pointer.x-p.x,pointer.y-p.y)<9*scale)ImGui::SetTooltip("%s",pickup.label.c_str());
+            touch(p,11,9,pickup.label,color,pickup.category=="healing"?0:pickup.category=="insight"?1:pickup.category=="equipment"?2:3);
         }
-        if(UsesControllerGlyphs()&&BbMapFeatures::TravelEnabled()){draw->AddCircle(pointer,8*scale,paper,24,1.f*scale);draw->AddLine(ImVec2(pointer.x-13*scale,pointer.y),ImVec2(pointer.x+13*scale,pointer.y),paper,.7f*scale);draw->AddLine(ImVec2(pointer.x,pointer.y-13*scale),ImVec2(pointer.x,pointer.y+13*scale),paper,.7f*scale);}
         if(current==selected&&!preview_active){const auto p=project(location.x,location.z);const auto dir=FacingOnMap(location.yaw);const float angle=std::atan2(dir.x,-dir.y)+map_turn;draw->AddCircleFilled(p,18.5f*scale,IM_COL32(96,139,138,27),32);draw->AddCircleFilled(p,16.0f*scale,IM_COL32(20,29,29,210),32);draw->AddCircle(p,17.0f*scale,IM_COL32(125,160,155,120),32,.8f*scale);BbMapArt::DrawIcon(draw,"player",p,BbAtlasStyle::Layout::player_size*scale,angle,IM_COL32(178,206,200,230));}
+    }
+    cursor_on=false;
+    if(!finds.empty()) {
+        const Find best=*std::min_element(finds.begin(),finds.end(),[](const Find& l,const Find& r){return l.distance<r.distance;});
+        card=best.text;card_at=best.at;card_color=best.color;card_shape=best.shape;
+        // Pickups that lie on top of each other share the card.
+        if(best.shape>=0)for(const auto& f:finds)if(f.shape>=0&&(f.at.x!=best.at.x||f.at.y!=best.at.y||f.text!=best.text)&&std::hypot(f.at.x-best.at.x,f.at.y-best.at.y)<5*scale)card+="\n"+f.text;
+        draw->AddCircle(best.at,best.ring+.5f*scale,IM_COL32(20,22,24,200),32,3.6f*scale);draw->AddCircle(best.at,best.ring+.5f*scale,IM_COL32(244,226,176,255),32,1.7f*scale);
+        if(by_stick) {
+            cursor_on=true;
+            if(!pointer_x.load()&&!pointer_y.load()&&!padx&&!pady){const float by=1-std::exp(-16*frame_time);cursor_u=std::clamp(cursor_u+(best.at.x-pointer.x)*by/canvas_size.x,0.f,1.f);cursor_v=std::clamp(cursor_v+(best.at.y-pointer.y)*by/canvas_size.y,0.f,1.f);} // let go, it settles there
+        }
+    }
+    if(by_stick&&!cursor_on&&(cursor_active||BbMapFeatures::TravelEnabled())) {
+        for(const bool under:{true,false}) { // a dark rim, so that it shows on the light parts of the map
+            const ImU32 color=under?IM_COL32(20,22,24,210):IM_COL32(244,238,220,255);const float width=(under?3.8f:1.6f)*scale,rim=under?1.f*scale:0;
+            draw->AddCircle(pointer,7*scale,color,24,width);
+            for(const auto& way:{ImVec2(1,0),ImVec2(-1,0),ImVec2(0,1),ImVec2(0,-1)}){const float a=10*scale-rim,b=16*scale+rim;draw->AddLine(ImVec2(pointer.x+way.x*a,pointer.y+way.y*a),ImVec2(pointer.x+way.x*b,pointer.y+way.y*b),color,width);}
+        }
     }
     // Restore the same background texture at all four edges. Matching UVs
     // preserve the painting; nonoverlapping corner wedges avoid dark seams.
@@ -908,14 +949,30 @@ void Draw() {
     if(!travel_message.empty())draw->AddText(font,14*scale,at(175,634),paper,travel_message.c_str());
     if(!BbMapFeatures::Error().empty())draw->AddText(font,12*scale,at(175,614),muted,BbMapFeatures::Error().c_str());
     if(illustrated)IllustratedLegend(draw,font,layout,scale,std::getenv("BB_ATLAS_PASSAGE"),controller);
+    if(!card.empty()) { // what the cursor or the mouse is on
+        std::vector<std::string> lines;
+        for(size_t from=0;from<=card.size();){const size_t to=std::min(card.find('\n',from),card.size());std::string line=card.substr(from,to-from);if(card_shape>=0&&line.ends_with(" x1"))line.resize(line.size()-3);lines.push_back(std::move(line));from=to+1;}
+        if(lines.size()>9){const auto more=lines.size()-8;lines.resize(8);lines.push_back("and "+std::to_string(more)+" more");}
+        const float big=15*scale,small=12*scale,pad=9*scale,mark=card_shape>=0?17*scale:0;float w=0,h=0;
+        auto size=[&](size_t i){return card_shape>=0||!i?big:small;};
+        for(size_t i=0;i<lines.size();++i){w=std::max(w,font->CalcTextSizeA(size(i),FLT_MAX,0,lines[i].c_str()).x);h+=size(i)*1.28f;}
+        w+=2*pad+mark;h+=2*pad-.2f*big;
+        ImVec2 at0(card_at.x+22*scale,card_at.y+14*scale);
+        if(at0.x+w>origin.x+canvas_size.x-4*scale)at0.x=card_at.x-22*scale-w;
+        if(at0.y+h>origin.y+canvas_size.y-4*scale)at0.y=card_at.y-14*scale-h;
+        at0.x=std::max(at0.x,origin.x+4*scale);at0.y=std::max(at0.y,origin.y+4*scale);
+        draw->AddRectFilled(at0,ImVec2(at0.x+w,at0.y+h),IM_COL32(20,22,21,240),3*scale);draw->AddRect(at0,ImVec2(at0.x+w,at0.y+h),rule,3*scale,0,1.f*scale);
+        if(card_shape>=0)IllustratedPickupSymbol(draw,ImVec2(at0.x+pad+5*scale,at0.y+pad+big*.5f),4.5f*scale,card_color,card_shape);
+        float y=at0.y+pad;for(size_t i=0;i<lines.size();++i){draw->AddText(font,size(i),ImVec2(at0.x+pad+mark,y),size(i)==big?paper:muted,lines[i].c_str());y+=size(i)*1.28f;}
+    }
     const bool ps=BbAtlasMenu::UsesPlayStationGlyphs();
     struct Control {const char* label;const char* key;const char* icon;int action;};
     std::vector<Control> controls;
     if(BbMapFeatures::TravelEnabled()){
         controls.push_back({"Lamps",controller?(ps?"L1/R1":"LB/RB"):"Q/E",nullptr,1});
-        if(controller)controls.push_back({"Pointer","LS",nullptr,0});
     }
-    controls.push_back({"Pan",controller?(BbMapFeatures::TravelEnabled()?"RS":"LS/RS"):"Drag",nullptr,0});
+    if(controller)controls.push_back({"Cursor","LS",nullptr,0});
+    controls.push_back({"Pan",controller?"RS":"Drag",nullptr,0});
     controls.push_back({"Zoom",controller?(ps?"L2/R2":"LT/RT"):"-/+",nullptr,2});
     controls.push_back({facing_up?"North up":"Facing up",controller?(ps?"Square":"X"):"R",controller&&!ps?"X":nullptr,6});
     controls.push_back({"Recenter",controller?(ps?"Triangle":"Y"):"Home",controller&&!ps?"Y":nullptr,3});
@@ -939,7 +996,7 @@ void Draw() {
         }
         if(ImGui::IsItemHovered()){
             draw->AddLine(ImVec2(box.x+8*scale,box.y+box.h),ImVec2(box.x+box.w-8*scale,box.y+box.h),rule,.8f*scale);
-            if(c.action==0)ImGui::SetTooltip("%s",c.label==std::string("Pointer")?"Move the left stick to point at a lamp.":controller?(BbMapFeatures::TravelEnabled()?"Move the right stick to pan.":"Move either stick to pan."):"Drag the map to pan.");
+            if(c.action==0)ImGui::SetTooltip("%s",c.label==std::string("Cursor")?"Move the left stick to see what something is.":controller?"Move the right stick to pan.":"Drag the map to pan.");
         }
         ImGui::PopID();
         if(c.icon)BbMapArt::DrawIcon(draw,c.icon,ImVec2(px+12*scale,box.y+17*scale),24*scale);

@@ -2,11 +2,12 @@
 // Hunter's Atlas for Lantern Engine: what lantern.cpp asks of the map (map.cpp).
 // Only Shown, Open and WantsMouse may be called at any time; everything else by one thread at a time.
 #pragma once
+#include <vector>
 #include <cstdint>
 
 namespace Map {
 struct Card { void *instance, *card, *device, *queue; uint32_t family, api, format, pictures; };
-bool Start(const Card &card, const char *font);
+bool Start(const Card &card, const std::vector<unsigned char> &font, const char *plain);
 void Frame(bool covered);                                               // once per picture; covered: Lantern's own menu is open
 void Draw(void *commands, uint32_t width, uint32_t height);
 bool Event(const void *sdl_event);                                      // true: the map used it

@@ -8,9 +8,9 @@ if not "%HERE: =%"=="%HERE%" (
   echo Move Lantern Engine to a path without spaces and run this again.
   goto end
 )
-if not exist "%HERE%\ReShade64.dll" echo STILL MISSING: ReShade64.dll in this folder. See step 3 in READ ME FIRST.txt.
-if not exist "%HERE%\..\hunters_atlas\maps-baked\atlas2-index.json" echo STILL MISSING: the folder maps-baked from MikeTat1988's Lantern download. See step 2 in READ ME FIRST.txt.
-if not exist "%HERE%\..\hunters_atlas\reference\maps\atlas.json" echo STILL MISSING: the folder reference from MikeTat1988's Lantern download. See step 2 in READ ME FIRST.txt.
+if not exist "%HERE%\ReShade64.dll" echo STILL MISSING: ReShade64.dll in this folder. See step 2 in READ ME FIRST.txt.
+if not exist "%HERE%\..\hunters_atlas\maps-baked\atlas2-index.json" echo STILL MISSING: hunters_atlas\maps-baked. Extract the whole download into your Lantern Engine folder again.
+if not exist "%HERE%\..\hunters_atlas\maps\atlas.json" echo STILL MISSING: hunters_atlas\maps. Extract the whole download into your Lantern Engine folder again.
 set "LINE=VK_INSTANCE_LAYERS=VK_LAYER_reshade VK_ADD_LAYER_PATH=%HERE% RESHADE_BASE_PATH_OVERRIDE=%HERE%"
 <nul set /p "=%LINE%"| clip
 echo.

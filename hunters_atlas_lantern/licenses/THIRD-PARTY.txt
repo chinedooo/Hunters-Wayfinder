@@ -3,6 +3,21 @@ The add-on itself is GPL-2.0-or-later: see LICENSE-GPL-2.0.txt.
 
 ------------------------------------------------------------------------------
 
+Hunter's Atlas maps and pictures (hunters_atlas\maps-baked, maps and art)  https://github.com/MikeTat1988/HuntersAtlas
+
+Made by MikeTat1988 and contributors; taken from Hunters-Atlas-3.1-Lantern.zip. The maps are generated from Bloodborne's own data.
+maps-baked was changed: see hunters_atlas\source\build\CHANGES.txt. No separate licence is stated for these files.
+
+------------------------------------------------------------------------------
+
+DejaVu Sans 2.37 (hunters_atlas\art\fallback.ttf, only used if the game's own font cannot be read)  https://dejavu-fonts.github.io
+
+Copyright (c) 2003 by Bitstream, Inc. All Rights Reserved. Bitstream Vera is a trademark of Bitstream, Inc.
+Copyright (c) 2006 by Tavmjong Bah. All Rights Reserved. DejaVu changes are in public domain.
+The full licence is inside the font file (name table) and at https://dejavu-fonts.github.io/License.html
+
+------------------------------------------------------------------------------
+
 Dear ImGui  https://github.com/ocornut/imgui
 
 The MIT License (MIT)

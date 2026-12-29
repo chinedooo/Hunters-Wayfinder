@@ -45,10 +45,13 @@ void ToImGui(const SDL_Event &e) {
 } // namespace
 
 namespace Map {
-bool Start(const Card &c, const char *font) {
+bool Start(const Card &c, const std::vector<unsigned char> &font, const char *plain) {
     IMGUI_CHECKVERSION(); ImGui::CreateContext();
     ImGuiIO &io = ImGui::GetIO(); io.IniFilename = nullptr;
-    if (std::filesystem::exists(font)) if (ImFont *f = io.Fonts->AddFontFromFileTTF(font, 24)) BbMap::SetTitleFont(f);
+    static std::vector<unsigned char> letters; letters = font; ImFont *f = nullptr;      // ImGui goes on reading from it
+    if (!letters.empty()) { ImFontConfig own; own.FontDataOwnedByAtlas = false; f = io.Fonts->AddFontFromMemoryTTF(letters.data(), int(letters.size()), 24, &own); }
+    if (!f && std::filesystem::exists(plain)) f = io.Fonts->AddFontFromFileTTF(plain, 24);
+    if (f) BbMap::SetTitleFont(f);
     const auto find = [](const char *name, void *instance) { return vkGetInstanceProcAddr(static_cast<VkInstance>(instance), name); };
     const VkFormat format = static_cast<VkFormat>(c.format);
     ImGui_ImplVulkan_InitInfo i{};

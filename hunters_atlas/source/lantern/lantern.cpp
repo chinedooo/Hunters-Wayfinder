@@ -20,6 +20,7 @@
 #include "../native/src/runtime_atlas_state.h"
 #include "../native/src/runtime_map.h"
 #include "../native/src/runtime_menu_sound.h"
+#include "font.h"
 #include "map.h"
 #include "vkmin.h"
 using namespace reshade::api;
@@ -252,10 +253,8 @@ void Route(PadData *p) {
     static uint32_t passed;
     const bool before = Captures(), tap = ViewTap(p, before);
     const uint32_t raw = p->buttons; uint32_t out = 0;
-    if (before) {       // both sticks move the map: its own use for the left one is a pointer that it draws only for lamp travel
-        const auto push = [&](int i) { const int x = p->axis[i] - 128, y = p->axis[i + 1] - 128; return x * x + y * y; };
-        const int i = push(0) > push(2) ? 0 : 2; Keep({raw, {128, 128, p->axis[i], p->axis[i + 1]}, tap});
-    } else if (TurnSoon()) { WorkOff(false); out = Map::Pad(raw, p->axis, tap); ReleaseSRWLockExclusive(&turn); }
+    if (before) Keep({raw, {p->axis[0], p->axis[1], p->axis[2], p->axis[3]}, tap});
+    else if (TurnSoon()) { WorkOff(false); out = Map::Pad(raw, p->axis, tap); ReleaseSRWLockExclusive(&turn); }
     else { Keep({raw, {p->axis[0], p->axis[1], p->axis[2], p->axis[3]}, tap}); out = raw & passed; }       // no new press for the game yet
     passed = out;
     if (before || Captures()) {
@@ -518,7 +517,8 @@ bool Vulkan(void *rs_queue) {
     for (VkN &f : fences) if (vkCreateFence(device, &fc, nullptr, &f)) return false;
 
     const Map::Card use{instance, card, device, queue, family, app.api, 37 /* R8G8B8A8_UNORM */, 3};
-    if (!Map::Start(use, (Data("art") + "\\native-font.ttf").c_str())) { Say("the map did not start"); return false; }
+    const auto font = GameFont::Read(dir.substr(0, dir.find_last_of('\\')) + "\\game\\dvdroot_ps4\\menu"); if (font.empty()) Say("the game's title font was not found; using a plain one");
+    if (!Map::Start(use, font, (Data("art") + "\\fallback.ttf").c_str())) { Say("the map did not start"); return false; }
     return true;
 }
 void FreePicture() {
@@ -591,7 +591,7 @@ void OnDeviceGone(void *d) {
 void Environment() {
     const auto set = [](const char *n, const std::string &v) { _putenv_s(n, v.c_str()); };
     set("BB_ATLAS_ENABLED", "1"); set("BB_ATLAS2_ENABLED", "1"); set("BB_ATLAS2_ASYNC_LOAD", "1");
-    set("BB_ATLAS2_INDEX_SHA256", "1abb6e76619713fedb62c052b00112a15b77940187df16057b0ab19a5d0c4876");
+    set("BB_ATLAS2_INDEX_SHA256", "bd5f42e25fb081714ee45d7a7c7996133d4481392f15908855073bcbf273abe2");
     set("BB_ATLAS2_DIR", dir + "\\maps-baked"); set("BB_MAP_DIR", Data("maps")); set("BB_MAP_ART_DIR", Data("art")); set("BB_MAP_CATALOG", Data("maps") + "\\catalog.json");
     set("BB_MAP_CONFIG", dir + "\\config\\settings.ini");
     set("BB_MAP_TRAVEL_ENABLED", "0"); set("BB_MAP_ITEMS_ENABLED", "1"); set("BB_MAP_FOG_ENABLED", "0"); set("BB_MAP_NPC_MODE", "new_dialogue");

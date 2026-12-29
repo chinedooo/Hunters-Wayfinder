@@ -12,13 +12,13 @@
 #include <utility>
 
 // The passage views in the order of their buttons.
-inline constexpr const char* kPassageViews[] = {"upper", "auto", "lower"};
-inline constexpr const char* kPassageLabels[] = {"Upper", "Auto", "Lower"};
+inline constexpr const char* kPassageViews[] = {"auto", "lower", "upper"};
+inline constexpr const char* kPassageLabels[] = {"Auto", "Lower", "Upper"};
 
 // One button further along that row, -1 or 1. After the last one comes the first again.
 inline void StepPassageView(int step) {
     const char* now = std::getenv("BB_ATLAS_PASSAGE");
-    int at = 1;
+    int at = 0;
     for (int i = 0; i < 3; ++i) if (now && !std::strcmp(now, kPassageViews[i])) at = i;
     at = (at + step + 3) % 3;
 #ifdef _WIN32
@@ -186,7 +186,7 @@ inline void IllustratedLegend(ImDrawList* draw, ImFont* font,
                              io.MousePos.y >= bounds.first.y &&
                              io.MousePos.y <= bounds.second.y;
         if (hovered) ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
-        const bool active = (!view&&i==1) || (view && std::strcmp(view, modes[i]) == 0);
+        const bool active = (!view&&i==0) || (view && std::strcmp(view, modes[i]) == 0);
         const ImU32 fill = active ? IM_COL32(105, 83, 47, 245)
                                   : (hovered ? IM_COL32(58, 53, 43, 245)
                                              : IM_COL32(34, 35, 32, 245));
@@ -213,7 +213,7 @@ inline void IllustratedLegend(ImDrawList* draw, ImFont* font,
     text("Ordinary slopes stay", panel_x + 12, panel_y + 434, 9.5f, muted);
     text("continuous across levels.", panel_x + 12, panel_y + 448, 9.5f,
          muted);
-    text(controller ? "D-pad: change level" : "Arrow keys: change level", panel_x + 12, panel_y + 470,
+    text(controller ? "D-pad left/right: change level" : "Left/right arrow: change level", panel_x + 12, panel_y + 470,
          9.5f, dim);
     draw->PopClipRect();
 }
