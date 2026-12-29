@@ -16,15 +16,17 @@ struct Kind {
     ImU32 colour;       // a small symbol of this colour
     int shape;
     bool on;
+    const char* area = nullptr; // only listed beside this area
 };
-enum Shape { Dot, Diamond, Square, Hexagon, Up, Down, Cross, Plus, Star, Skull, Page, Drop };
+enum Shape { Dot, Diamond, Square, Hexagon, Up, Down, Cross, Plus, Star, Skull, Page, Bell };
 inline Kind kinds[] = {
     {"lamps", "Lamp", "lamp-lit", 0, -1, true},
     {"boss_lamps", "Boss Lamp", "lamp-boss", 0, -1, true},
     {"bosses", "Bosses", nullptr, IM_COL32(222, 74, 66, 255), Skull, false},
     {"people", "NPCs", "talk", 0, -1, false},
     {"hunters", "Hostile hunters", nullptr, IM_COL32(240, 120, 70, 255), Cross, false},
-    {"loot", "Loot enemies", nullptr, IM_COL32(214, 150, 110, 255), Down, false},
+    {"maidens", "Chime Maidens", nullptr, IM_COL32(236, 150, 150, 255), Bell, false, "m28_00_00_00"},
+    {"loot", "One-time drops", nullptr, IM_COL32(214, 150, 110, 255), Down, false},
     {"gear", "Weapons and attire", nullptr, IM_COL32(93, 172, 242, 255), Square, true},
     {"keys", "Keys and badges", nullptr, IM_COL32(246, 226, 130, 255), Star, true},
     {"runes", "Runes", nullptr, IM_COL32(92, 214, 196, 255), Up, true},
@@ -44,6 +46,13 @@ inline constexpr int kOnWorld = 2;   // the first rows also work on the world ma
 inline int row = 0;                  // the row the D-pad is on
 inline bool row_shown = false;       // once it has been used
 
+inline std::string area;             // the one the map shows
+inline bool Listed(int i) { return !kinds[i].area || area == kinds[i].area; }
+inline void Beside(const std::string& id) {
+    area = id;
+    while (row > 0 && !Listed(row)) --row;
+}
+
 inline const Kind* Find(const std::string& key) {
     for (const auto& k : kinds) if (key == k.key) return &k;
     return nullptr;
@@ -52,7 +61,8 @@ inline bool On(const std::string& key) { const auto* k = Find(key); return k && 
 inline void Step(int by, bool world) {
     const int rows = world ? kOnWorld : kCount;
     if (!row_shown) { row_shown = true; row = std::min(row, rows - 1); return; } // the first press shows where it is
-    row = (std::min(row, rows - 1) + by + rows) % rows;
+    row = std::min(row, rows - 1);
+    do row = (row + by + rows) % rows; while (!Listed(row));
 }
 
 inline void Symbol(ImDrawList* draw, ImVec2 c, float r, ImU32 colour, int shape) {
@@ -91,6 +101,11 @@ inline void Symbol(ImDrawList* draw, ImVec2 c, float r, ImU32 colour, int shape)
     case Page:
         draw->AddRectFilled(at(-.8f, -1.05f), at(.8f, 1.05f), colour, r * .1f);
         for (float y : {-.5f, 0.f, .5f}) draw->AddLine(at(-.5f, y), at(.5f, y), hole, r * .16f);
+        break;
+    case Bell:
+        draw->AddCircleFilled(at(0, -.35f), r * .72f, colour, 18);
+        draw->AddQuadFilled(at(-.72f, -.35f), at(.72f, -.35f), at(1.05f, .72f), at(-1.05f, .72f), colour);
+        draw->AddCircleFilled(at(0, .95f), r * .3f, colour, 10);
         break;
     default: draw->AddCircleFilled(c, r, colour, 16);
     }

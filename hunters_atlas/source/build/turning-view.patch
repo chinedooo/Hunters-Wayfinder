@@ -1,6 +1,6 @@
 diff -ruN a/compact/bbport_map.cpp b/compact/bbport_map.cpp
---- a/compact/bbport_map.cpp	2026-12-29 00:32:19.352731000 -0500
-+++ b/compact/bbport_map.cpp	2026-12-29 00:32:19.461800800 -0500
+--- a/compact/bbport_map.cpp	2026-12-29 00:57:22.787284400 -0500
++++ b/compact/bbport_map.cpp	2026-12-29 00:57:22.886057200 -0500
 @@ -1,7 +1,9 @@
  // SPDX-License-Identifier: GPL-2.0-or-later
 +// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (turning view, footer, compass, level control, place line, smooth zoom, world map). See build/CHANGES.txt.
@@ -532,11 +532,12 @@ diff -ruN a/compact/bbport_map.cpp b/compact/bbport_map.cpp
      // Stack keys in the right artwork gutter, aligned to the material key.
      if(available&&!illustrated){
          constexpr float x=BbAtlasStyle::Layout::key_x;
-@@ -882,16 +1115,33 @@
+@@ -882,16 +1115,34 @@
      }
      if(!travel_message.empty())draw->AddText(font,14*scale,at(175,634),paper,travel_message.c_str());
      if(!BbMapFeatures::Error().empty())draw->AddText(font,12*scale,at(175,614),muted,BbMapFeatures::Error().c_str());
 -    if(illustrated)IllustratedLegend(draw,font,layout,scale,std::getenv("BB_ATLAS_PASSAGE"));
++    BbFilter::Beside(selected>=0?areas[selected].id:std::string());
 +    if((illustrated||world>0)&&IllustratedLegend(draw,font,layout,scale,controller,1-world)){Save();runtime_audio_menu_event(1);}
 +    if(!card.empty()) { // what the cursor or the mouse is on
 +        std::vector<std::string> lines;
@@ -568,7 +569,7 @@ diff -ruN a/compact/bbport_map.cpp b/compact/bbport_map.cpp
      controls.push_back({"Recenter",controller?(ps?"Triangle":"Y"):"Home",controller&&!ps?"Y":nullptr,3});
      if(BbMapFeatures::TravelEnabled())controls.push_back({"Travel",controller?(ps?(cancel_cross?"Circle":"Cross"):(cancel_cross?"B":"A")):"Click",nullptr,4});
      controls.push_back({"Back",controller?(ps?(cancel_cross?"Cross":"Circle"):(cancel_cross?"A":"B")):"Esc",controller&&!ps&&!cancel_cross?"B":nullptr,5});
-@@ -905,14 +1155,15 @@
+@@ -905,14 +1156,15 @@
          ImGui::SetCursorScreenPos(ImVec2(box.x+3*scale,box.y));ImGui::PushID(int(i));
          if(ImGui::InvisibleButton("footer",ImVec2(box.w-6*scale,box.h))&&!dialog_was_open){
              if(c.action==1)cycle_request=ImGui::GetIO().MousePos.x>box.x+box.w*.5f?1:-1;
@@ -587,8 +588,8 @@ diff -ruN a/compact/bbport_map.cpp b/compact/bbport_map.cpp
          ImGui::PopID();
          if(c.icon)BbMapArt::DrawIcon(draw,c.icon,ImVec2(px+12*scale,box.y+17*scale),24*scale);
 diff -ruN a/compact/illustrated_draw.h b/compact/illustrated_draw.h
---- a/compact/illustrated_draw.h	2026-12-29 00:32:19.350728200 -0500
-+++ b/compact/illustrated_draw.h	2026-12-29 00:32:19.460807300 -0500
+--- a/compact/illustrated_draw.h	2026-12-29 00:57:22.786287100 -0500
++++ b/compact/illustrated_draw.h	2026-12-29 00:57:22.886057200 -0500
 @@ -1,55 +1,37 @@
  // SPDX-License-Identifier: GPL-2.0-or-later
 -// Precompiled mesh decoding only. All surface union, clipping and strokes are offline.
@@ -671,8 +672,8 @@ diff -ruN a/compact/illustrated_draw.h b/compact/illustrated_draw.h
 + if(f&&n.focus!=f->low&&n.focus!=f->high)n.focus=f->low;
  }
 diff -ruN a/compact/illustrated_legend.h b/compact/illustrated_legend.h
---- a/compact/illustrated_legend.h	2026-12-29 00:32:19.353728400 -0500
-+++ b/compact/illustrated_legend.h	2026-12-29 00:32:19.459803600 -0500
+--- a/compact/illustrated_legend.h	2026-12-29 00:57:22.788284100 -0500
++++ b/compact/illustrated_legend.h	2026-12-29 00:57:22.888056800 -0500
 @@ -1,59 +1,47 @@
  // SPDX-License-Identifier: GPL-2.0-or-later
 +// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (levels, lamp marks, no frame). See build/CHANGES.txt.
@@ -761,7 +762,7 @@ diff -ruN a/compact/illustrated_legend.h b/compact/illustrated_legend.h
  
      auto point = [&](float x, float y) {
          const auto p = layout.At(x, y);
-@@ -66,134 +54,105 @@
+@@ -66,134 +54,106 @@
      };
      auto text = [&](const char* value, float x, float y, float size,
                      ImU32 color) {
@@ -818,15 +819,16 @@ diff -ruN a/compact/illustrated_legend.h b/compact/illustrated_legend.h
 -        BbMapArt::DrawIcon(draw, navigation[i].icon, icon, 21.0f * scale,
 -                           0.0f, IM_COL32(211, 201, 177, 245));
 -        text(navigation[i].label, panel_x + 45, y + 3, 12.5f, paper);
-+    constexpr float first_y = 128, row_h = 18.4f, box_x = panel_x + 2, icon_x = panel_x + 29, text_x = panel_x + 44;
++    constexpr float first_y = 128, row_h = 17.5f, box_x = panel_x + 2, icon_x = panel_x + 29, text_x = panel_x + 44;
 +    const ImGuiIO& io = ImGui::GetIO();
 +    bool changed = false;
 +    const int rows = near_part > .5f ? BbFilter::kCount : BbFilter::kOnWorld;
-+    for (int i = 0; i < BbFilter::kCount; ++i) {
++    for (int i = 0, line = 0; i < BbFilter::kCount; ++i) {
++        if (!BbFilter::Listed(i)) continue;
 +        const bool world_too = i < BbFilter::kOnWorld;
 +        if (!world_too && near_part <= 0.0f) break;
 +        auto& kind = BbFilter::kinds[i];
-+        const float y = first_y + i * row_h;
++        const float y = first_y + line++ * row_h;
 +        const auto tone = [&](ImU32 c) { return BbWorld::Fade(world_too ? c : faded(c), kind.on ? 1.0f : .5f); };
 +        const auto bounds = rect(panel_x - 4, y - row_h * .5f, panel_w + 8, row_h);
 +        const bool over = i < rows && io.MousePos.x >= bounds.first.x && io.MousePos.x < bounds.second.x &&
@@ -984,8 +986,8 @@ diff -ruN a/compact/illustrated_legend.h b/compact/illustrated_legend.h
  }
 diff -ruN a/compact/map_filter.h b/compact/map_filter.h
 --- a/compact/map_filter.h	1969-12-31 19:00:00.000000000 -0500
-+++ b/compact/map_filter.h	2026-12-29 00:32:19.461800800 -0500
-@@ -0,0 +1,98 @@
++++ b/compact/map_filter.h	2026-12-29 00:57:22.891056600 -0500
+@@ -0,0 +1,113 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +// Added 2026-12-29 for Hunter's Atlas for Lantern Engine: what the map shows, chosen from the list beside it.
 +#pragma once
@@ -1004,15 +1006,17 @@ diff -ruN a/compact/map_filter.h b/compact/map_filter.h
 +    ImU32 colour;       // a small symbol of this colour
 +    int shape;
 +    bool on;
++    const char* area = nullptr; // only listed beside this area
 +};
-+enum Shape { Dot, Diamond, Square, Hexagon, Up, Down, Cross, Plus, Star, Skull, Page, Drop };
++enum Shape { Dot, Diamond, Square, Hexagon, Up, Down, Cross, Plus, Star, Skull, Page, Bell };
 +inline Kind kinds[] = {
 +    {"lamps", "Lamp", "lamp-lit", 0, -1, true},
 +    {"boss_lamps", "Boss Lamp", "lamp-boss", 0, -1, true},
 +    {"bosses", "Bosses", nullptr, IM_COL32(222, 74, 66, 255), Skull, false},
 +    {"people", "NPCs", "talk", 0, -1, false},
 +    {"hunters", "Hostile hunters", nullptr, IM_COL32(240, 120, 70, 255), Cross, false},
-+    {"loot", "Loot enemies", nullptr, IM_COL32(214, 150, 110, 255), Down, false},
++    {"maidens", "Chime Maidens", nullptr, IM_COL32(236, 150, 150, 255), Bell, false, "m28_00_00_00"},
++    {"loot", "One-time drops", nullptr, IM_COL32(214, 150, 110, 255), Down, false},
 +    {"gear", "Weapons and attire", nullptr, IM_COL32(93, 172, 242, 255), Square, true},
 +    {"keys", "Keys and badges", nullptr, IM_COL32(246, 226, 130, 255), Star, true},
 +    {"runes", "Runes", nullptr, IM_COL32(92, 214, 196, 255), Up, true},
@@ -1032,6 +1036,13 @@ diff -ruN a/compact/map_filter.h b/compact/map_filter.h
 +inline int row = 0;                  // the row the D-pad is on
 +inline bool row_shown = false;       // once it has been used
 +
++inline std::string area;             // the one the map shows
++inline bool Listed(int i) { return !kinds[i].area || area == kinds[i].area; }
++inline void Beside(const std::string& id) {
++    area = id;
++    while (row > 0 && !Listed(row)) --row;
++}
++
 +inline const Kind* Find(const std::string& key) {
 +    for (const auto& k : kinds) if (key == k.key) return &k;
 +    return nullptr;
@@ -1040,7 +1051,8 @@ diff -ruN a/compact/map_filter.h b/compact/map_filter.h
 +inline void Step(int by, bool world) {
 +    const int rows = world ? kOnWorld : kCount;
 +    if (!row_shown) { row_shown = true; row = std::min(row, rows - 1); return; } // the first press shows where it is
-+    row = (std::min(row, rows - 1) + by + rows) % rows;
++    row = std::min(row, rows - 1);
++    do row = (row + by + rows) % rows; while (!Listed(row));
 +}
 +
 +inline void Symbol(ImDrawList* draw, ImVec2 c, float r, ImU32 colour, int shape) {
@@ -1080,13 +1092,18 @@ diff -ruN a/compact/map_filter.h b/compact/map_filter.h
 +        draw->AddRectFilled(at(-.8f, -1.05f), at(.8f, 1.05f), colour, r * .1f);
 +        for (float y : {-.5f, 0.f, .5f}) draw->AddLine(at(-.5f, y), at(.5f, y), hole, r * .16f);
 +        break;
++    case Bell:
++        draw->AddCircleFilled(at(0, -.35f), r * .72f, colour, 18);
++        draw->AddQuadFilled(at(-.72f, -.35f), at(.72f, -.35f), at(1.05f, .72f), at(-1.05f, .72f), colour);
++        draw->AddCircleFilled(at(0, .95f), r * .3f, colour, 10);
++        break;
 +    default: draw->AddCircleFilled(c, r, colour, 16);
 +    }
 +}
 +}
 diff -ruN a/compact/map_vector.cpp b/compact/map_vector.cpp
---- a/compact/map_vector.cpp	2026-12-29 00:32:19.354732900 -0500
-+++ b/compact/map_vector.cpp	2026-12-29 00:32:19.458800200 -0500
+--- a/compact/map_vector.cpp	2026-12-29 00:57:22.789284500 -0500
++++ b/compact/map_vector.cpp	2026-12-29 00:57:22.890059700 -0500
 @@ -1,4 +1,5 @@
  // SPDX-License-Identifier: GPL-2.0-or-later
 +// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (turning view; coloured levels; loading jobs are never waited for at exit). See build/CHANGES.txt.
@@ -1223,8 +1240,8 @@ diff -ruN a/compact/map_vector.cpp b/compact/map_vector.cpp
  } // namespace
  void BbAtlasVectorReleaseGpu(){BbMapStatic::ReleaseGpu();}
 diff -ruN a/compact/vector.vert b/compact/vector.vert
---- a/compact/vector.vert	2026-12-29 00:32:19.350728200 -0500
-+++ b/compact/vector.vert	2026-12-29 00:32:19.459803600 -0500
+--- a/compact/vector.vert	2026-12-29 00:57:22.786287100 -0500
++++ b/compact/vector.vert	2026-12-29 00:57:22.889056900 -0500
 @@ -1,25 +1,23 @@
  #version 450
 +// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (the turn push constant, coloured levels). See build/CHANGES.txt.
@@ -1260,8 +1277,8 @@ diff -ruN a/compact/vector.vert b/compact/vector.vert
    outColour=vec4(p.paint.rgb,alpha*colour.a);outUV=vec2(0.5);
   } else if(p.data.w>0.5) {
 diff -ruN a/compact/vector_backend.cpp b/compact/vector_backend.cpp
---- a/compact/vector_backend.cpp	2026-12-29 00:32:19.352731000 -0500
-+++ b/compact/vector_backend.cpp	2026-12-29 00:32:19.456802500 -0500
+--- a/compact/vector_backend.cpp	2026-12-29 00:57:22.788284100 -0500
++++ b/compact/vector_backend.cpp	2026-12-29 00:57:22.889056900 -0500
 @@ -1,3 +1,4 @@
 +// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (room for the turn push constant). See build/CHANGES.txt.
  // dear imgui: Renderer Backend for Vulkan
@@ -1277,15 +1294,15 @@ diff -ruN a/compact/vector_backend.cpp b/compact/vector_backend.cpp
    if(vkCreatePipelineLayout(v->Device,&ci,v->Allocator,&atlas_layout)!=VK_SUCCESS)return false;
    VkShaderModuleCreateInfo si{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};si.codeSize=sizeof(atlas_vector_shader);si.pCode=atlas_vector_shader;VkShaderModule module;
 diff -ruN a/compact/vector_shader.h b/compact/vector_shader.h
---- a/compact/vector_shader.h	2026-12-29 00:32:19.349728600 -0500
-+++ b/compact/vector_shader.h	2026-12-29 00:32:19.457800100 -0500
+--- a/compact/vector_shader.h	2026-12-29 00:57:22.785286100 -0500
++++ b/compact/vector_shader.h	2026-12-29 00:57:22.887056300 -0500
 @@ -1 +1,2 @@
 -static const uint32_t atlas_vector_shader[] = {119734787,65536,851979,286,0,131089,1,393227,1,1280527431,1685353262,808793134,0,196622,0,1,720911,0,4,1852399981,0,11,40,45,46,135,280,196611,2,450,655364,1197427783,1279741775,1885560645,1953718128,1600482425,1701734764,1919509599,1769235301,25974,524292,1197427783,1279741775,1852399429,1685417059,1768185701,1952671090,6649449,262149,4,1852399981,0,327685,9,1785688688,1702126437,100,327685,11,1769172848,1852795252,0,327685,14,1936617283,1953390964,115,327686,14,0,2003134838,0,327686,14,1,1635017060,0,327686,14,2,1852399984,116,327686,14,3,1634886000,29549,196613,16,112,327685,40,1131705711,1970236527,114,262149,45,1433695599,86,327685,46,1769502049,1918986604,121,262149,55,1819438967,100,262149,66,1634693730,100,262149,90,1701734758,0,262149,100,1767993959,110,327685,133,1953720676,1701015137,0,262149,135,1869377379,29301,262149,166,1752198241,97,196613,208,116,262149,233,1684105331,101,393221,278,1348430951,1700164197,2019914866,0,393222,278,0,1348430951,1953067887,7237481,458758,278,1,1348430951,1953393007,1702521171,0,458758,278,2,1130327143,1148217708,1635021673,6644590,458758,278,3,1130327143,1147956341,1635021673,6644590,196613,280,0,262215,11,30,0,196679,14,2,327752,14,0,35,0,327752,14,1,35,16,327752,14,2,35,32,327752,14,3,35,48,262215,40,30,0,262215,45,30,1,262215,46,30,1,262215,135,30,2,196679,278,2,327752,278,0,11,0,327752,278,1,11,1,327752,278,2,11,3,327752,278,3,11,4,131091,2,196641,3,2,196630,6,32,262167,7,6,2,262176,8,7,7,262176,10,1,7,262203,10,11,1,262167,13,6,4,393246,14,13,13,13,13,262176,15,9,14,262203,15,16,9,262165,17,32,1,262187,17,18,0,262176,19,9,13,262187,17,28,1,262165,29,32,0,262187,29,30,3,262176,31,9,6,262187,6,34,1080033280,131092,35,262176,39,3,13,262203,39,40,3,262187,17,41,2,262176,44,3,7,262203,44,45,3,262203,10,46,1,262187,6,51,1075838976,262187,29,56,0,262176,57,1,6,262187,29,60,1,262176,65,7,6,262187,6,69,1050589266,262187,6,73,1043878380,262187,6,80,1049918177,262187,6,84,1040522936,262187,6,92,1095751225,262187,6,93,1117550412,327724,7,94,92,93,262187,6,97,1193995916,262187,6,101,1063675494,262187,6,102,1033476506,262187,6,106,1020054733,262167,110,6,3,262187,6,123,1024416809,262187,6,129,1069547520,262176,134,1,13,262203,134,135,1,262187,6,138,1056964608,262187,17,143,3,262187,29,144,2,262187,6,150,0,327724,7,201,138,138,262187,6,220,1008981770,262187,6,228,1065353216,262187,6,231,1060655596,262187,6,234,1122762752,262187,6,235,1123024896,262187,6,243,1082130432,262187,6,244,1073741824,393260,110,245,243,244,150,262187,6,247,1132396544,327724,7,271,150,150,327724,7,272,228,228,262172,277,6,60,393246,278,13,6,277,277,262176,279,3,278,262203,279,280,3,327734,2,4,0,3,131320,5,262203,8,9,7,262203,8,55,7,262203,65,66,7,262203,65,90,7,262203,65,100,7,262203,65,133,7,262203,65,140,7,262203,65,166,7,262203,65,172,7,262203,65,181,7,262203,65,208,7,262203,65,212,7,262203,65,233,7,262205,7,12,11,327745,19,20,16,18,262205,13,21,20,458831,7,22,21,21,0,1,327813,7,23,12,22,327745,19,24,16,18,262205,13,25,24,458831,7,26,25,25,2,3,327809,7,27,23,26,196670,9,27,393281,31,32,16,28,30,262205,6,33,32,327866,35,36,33,34,196855,38,0,262394,36,37,48,131320,37,327745,19,42,16,41,262205,13,43,42,196670,40,43,262205,7,47,46,196670,45,47,131321,38,131320,48,393281,31,49,16,28,30,262205,6,50,49,327866,35,52,50,51,196855,54,0,262394,52,53,126,131320,53,327745,57,58,11,56,262205,6,59,58,327745,57,61,11,60,262205,6,62,61,262271,6,63,62,327760,7,64,59,63,196670,55,64,327745,65,67,55,56,262205,6,68,67,327813,6,70,68,69,327745,65,71,55,60,262205,6,72,71,327813,6,74,72,73,393228,6,75,1,13,74,327809,6,76,70,75,393228,6,77,1,13,76,327745,65,78,55,60,262205,6,79,78,327813,6,81,79,80,327745,65,82,55,56,262205,6,83,82,327813,6,85,83,84,393228,6,86,1,13,85,327809,6,87,81,86,393228,6,88,1,13,87,327813,6,89,77,88,196670,66,89,262205,7,91,55,327828,6,95,91,94,393228,6,96,1,13,95,327813,6,98,96,97,393228,6,99,1,10,98,196670,90,99,262205,6,103,66,327813,6,104,102,103,327809,6,105,101,104,262205,6,107,90,327813,6,108,106,107,327809,6,109,105,108,196670,100,109,327745,19,111,16,41,262205,13,112,111,524367,110,113,112,112,0,1,2,262205,6,114,100,327822,110,115,113,114,393281,31,116,16,41,30,262205,6,117,116,327761,6,118,115,0,327761,6,119,115,1,327761,6,120,115,2,458832,13,121,118,119,120,117,196670,40,121,262205,7,122,55,327822,7,124,122,123,393228,7,125,1,10,124,196670,45,125,131321,54,131320,126,393281,31,127,16,28,30,262205,6,128,127,327866,35,130,128,129,196855,132,0,262394,130,131,202,131320,131,327745,57,136,135,30,262205,6,137,136,327864,35,139,137,138,196855,142,0,262394,139,141,149,131320,141,393281,31,145,16,143,144,262205,6,146,145,327813,6,147,146,138,327809,6,148,147,138,196670,140,148,131321,142,131320,149,393281,31,151,16,143,144,262205,6,152,151,327813,6,153,152,138,327811,6,154,153,138,458764,6,155,1,40,150,154,196670,140,155,131321,142,131320,142,262205,6,156,140,196670,133,156,262205,7,157,46,327745,19,158,16,143,262205,13,159,158,458831,7,160,159,159,0,1,327813,7,161,157,160,262205,6,162,133,327822,7,163,161,162,262205,7,164,9,327809,7,165,164,163,196670,9,165,393281,31,167,16,41,30,262205,6,168,167,393281,31,169,16,143,30,262205,6,170,169,327866,35,171,170,129,196855,174,0,262394,171,173,177,131320,173,327745,57,175,135,60,262205,6,176,175,196670,172,176,131321,174,131320,177,393281,31,178,16,143,30,262205,6,179,178,327866,35,180,179,138,196855,183,0,262394,180,182,186,131320,182,327745,57,184,135,56,262205,6,185,184,196670,181,185,131321,183,131320,186,196670,181,150,131321,183,131320,183,262205,6,187,181,196670,172,187,131321,174,131320,174,262205,6,188,172,327809,6,189,168,188,196670,166,189,327745,19,190,16,41,262205,13,191,190,524367,110,192,191,191,0,1,2,262205,6,193,166,327745,57,194,135,30,262205,6,195,194,327813,6,196,193,195,327761,6,197,192,0,327761,6,198,192,1,327761,6,199,192,2,458832,13,200,197,198,199,196,196670,40,200,196670,45,201,131321,132,131320,202,393281,31,203,16,28,30,262205,6,204,203,327866,35,205,204,138,196855,207,0,262394,205,206,274,131320,206,393281,31,209,16,41,30,262205,6,210,209,327866,35,211,210,138,196855,214,0,262394,211,213,230,131320,213,327745,57,215,46,56,262205,6,216,215,393281,31,217,16,41,56,262205,6,218,217,327811,6,219,216,218,393281,31,221,16,41,60,262205,6,222,221,393281,31,223,16,41,56,262205,6,224,223,327811,6,225,222,224,458764,6,226,1,40,220,225,327816,6,227,219,226,524300,6,229,1,43,227,150,228,196670,212,229,131321,214,131320,230,196670,212,231,131321,214,131320,214,262205,6,232,212,196670,208,232,262205,6,236,208,327813,6,237,235,236,262254,17,238,237,262255,6,239,238,327809,6,240,234,239,196670,233,240,262205,6,241,233,393296,110,242,241,241,241,327809,110,246,242,245,393296,110,248,247,247,247,327816,110,249,246,248,393281,31,250,16,41,144,262205,6,251,250,327761,6,252,249,0,327761,6,253,249,1,327761,6,254,249,2,458832,13,255,252,253,254,251,196670,40,255,327745,57,256,11,56,262205,6,257,256,327745,57,258,11,60,262205,6,259,258,262271,6,260,259,327760,7,261,257,260,327745,19,262,16,28,262205,13,263,262,458831,7,264,263,263,0,1,327811,7,265,261,264,393281,31,266,16,28,144,262205,6,267,266,327760,7,268,267,267,327816,7,269,265,268,327809,7,270,201,269,524300,7,273,1,43,270,271,272,196670,45,273,131321,207,131320,274,327745,19,275,16,41,262205,13,276,275,196670,40,276,196670,45,201,131321,207,131320,207,131321,132,131320,132,131321,54,131320,54,131321,38,131320,38,262205,7,281,9,327761,6,282,281,0,327761,6,283,281,1,458832,13,284,282,283,150,228,327745,39,285,280,18,196670,285,284,65789,65592};
 +// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (matches the changed vector.vert, edited by hand). See build/CHANGES.txt.
 +static const uint32_t atlas_vector_shader[] = {119734787,65536,851979,322,0,131089,1,393227,1,1280527431,1685353262,808793134,0,196622,0,1,720911,0,4,1852399981,0,11,40,45,46,135,280,196611,2,450,655364,1197427783,1279741775,1885560645,1953718128,1600482425,1701734764,1919509599,1769235301,25974,524292,1197427783,1279741775,1852399429,1685417059,1768185701,1952671090,6649449,262149,4,1852399981,0,327685,9,1785688688,1702126437,100,327685,11,1769172848,1852795252,0,327685,14,1936617283,1953390964,115,327686,14,0,2003134838,0,327686,14,1,1635017060,0,327686,14,2,1852399984,116,327686,14,3,1634886000,29549,196613,16,112,327685,40,1131705711,1970236527,114,262149,45,1433695599,86,327685,46,1769502049,1918986604,121,327685,133,1953720676,1701015137,0,262149,135,1869377379,29301,262149,166,1752198241,97,196613,208,116,262149,233,1684105331,101,393221,278,1348430951,1700164197,2019914866,0,393222,278,0,1348430951,1953067887,7237481,458758,278,1,1348430951,1953393007,1702521171,0,458758,278,2,1130327143,1148217708,1635021673,6644590,458758,278,3,1130327143,1147956341,1635021673,6644590,196613,280,0,262215,11,30,0,196679,14,2,327752,14,0,35,0,327752,14,1,35,16,327752,14,2,35,32,327752,14,3,35,48,327752,14,4,35,64,262215,40,30,0,262215,45,30,1,262215,46,30,1,262215,135,30,2,196679,278,2,327752,278,0,11,0,327752,278,1,11,1,327752,278,2,11,3,327752,278,3,11,4,131091,2,196641,3,2,196630,6,32,262167,7,6,2,262176,8,7,7,262176,10,1,7,262203,10,11,1,262167,13,6,4,458782,14,13,13,13,13,13,262176,15,9,14,262203,15,16,9,262165,17,32,1,262187,17,18,0,262176,19,9,13,262187,17,28,1,262165,29,32,0,262187,29,30,3,262176,31,9,6,262187,6,34,1080033280,131092,35,262176,39,3,13,262203,39,40,3,262187,17,41,2,262176,44,3,7,262203,44,45,3,262203,10,46,1,262187,6,51,1075838976,262187,29,56,0,262176,57,1,6,262187,29,60,1,262176,65,7,6,262187,6,69,1050589266,262187,6,73,1043878380,262187,6,80,1049918177,262187,6,84,1040522936,262187,6,92,1095751225,262187,6,93,1117550412,327724,7,94,92,93,262187,6,97,1193995916,262187,6,101,1063675494,262187,6,102,1033476506,262187,6,106,1020054733,262167,110,6,3,262187,6,123,1024416809,262187,6,129,1069547520,262176,134,1,13,262203,134,135,1,262187,6,138,1056964608,262187,17,143,3,262187,17,286,4,262187,29,144,2,262187,6,150,0,327724,7,201,138,138,262187,6,220,1008981770,262187,6,228,1065353216,262187,6,231,1060655596,262187,6,234,1122762752,262187,6,235,1123024896,262187,6,243,1082130432,262187,6,244,1073741824,393260,110,245,243,244,150,262187,6,247,1132396544,327724,7,271,150,150,327724,7,272,228,228,262172,277,6,60,393246,278,13,6,277,277,262176,279,3,278,262203,279,280,3,327734,2,4,0,3,131320,5,262203,8,9,7,262203,65,133,7,262203,65,140,7,262203,65,166,7,262203,65,172,7,262203,65,181,7,262203,65,208,7,262203,65,212,7,262203,65,233,7,262205,7,12,11,327745,19,287,16,286,262205,13,288,287,458831,7,289,288,288,0,1,327828,6,290,12,289,458831,7,291,288,288,2,3,327828,6,292,12,291,327760,7,293,290,292,327745,19,20,16,18,262205,13,21,20,458831,7,22,21,21,0,1,327813,7,23,293,22,327745,19,24,16,18,262205,13,25,24,458831,7,26,25,25,2,3,327809,7,27,23,26,196670,9,27,393281,31,32,16,28,30,262205,6,33,32,327866,35,36,33,34,196855,38,0,262394,36,37,48,131320,37,327745,19,42,16,41,262205,13,43,42,196670,40,43,262205,7,47,46,196670,45,47,131321,38,131320,48,393281,31,49,16,28,30,262205,6,50,49,327866,35,52,50,51,196855,54,0,262394,52,53,126,131320,53,327745,57,297,135,30,262205,6,298,297,327864,35,299,298,220,393281,31,300,16,143,144,262205,6,301,300,327813,6,302,301,138,327809,6,303,302,138,327811,6,304,302,138,458764,6,305,1,40,150,304,393385,6,306,299,303,305,262205,7,307,46,327828,6,308,307,289,327828,6,309,307,291,327760,7,310,308,309,327745,19,311,16,143,262205,13,312,311,458831,7,313,312,312,0,1,327813,7,314,310,313,327822,7,315,314,306,262205,7,316,9,327809,7,317,316,315,196670,9,317,262205,13,318,135,327745,19,319,16,41,262205,13,320,319,327813,13,321,318,320,196670,40,321,196670,45,201,131321,54,131320,126,393281,31,127,16,28,30,262205,6,128,127,327866,35,130,128,129,196855,132,0,262394,130,131,202,131320,131,327745,57,136,135,30,262205,6,137,136,327864,35,139,137,138,196855,142,0,262394,139,141,149,131320,141,393281,31,145,16,143,144,262205,6,146,145,327813,6,147,146,138,327809,6,148,147,138,196670,140,148,131321,142,131320,149,393281,31,151,16,143,144,262205,6,152,151,327813,6,153,152,138,327811,6,154,153,138,458764,6,155,1,40,150,154,196670,140,155,131321,142,131320,142,262205,6,156,140,196670,133,156,262205,7,157,46,327828,6,294,157,289,327828,6,295,157,291,327760,7,296,294,295,327745,19,158,16,143,262205,13,159,158,458831,7,160,159,159,0,1,327813,7,161,296,160,262205,6,162,133,327822,7,163,161,162,262205,7,164,9,327809,7,165,164,163,196670,9,165,393281,31,167,16,41,30,262205,6,168,167,393281,31,169,16,143,30,262205,6,170,169,327866,35,171,170,129,196855,174,0,262394,171,173,177,131320,173,327745,57,175,135,60,262205,6,176,175,196670,172,176,131321,174,131320,177,393281,31,178,16,143,30,262205,6,179,178,327866,35,180,179,138,196855,183,0,262394,180,182,186,131320,182,327745,57,184,135,56,262205,6,185,184,196670,181,185,131321,183,131320,186,196670,181,150,131321,183,131320,183,262205,6,187,181,196670,172,187,131321,174,131320,174,262205,6,188,172,327809,6,189,168,188,196670,166,189,327745,19,190,16,41,262205,13,191,190,524367,110,192,191,191,0,1,2,262205,6,193,166,327745,57,194,135,30,262205,6,195,194,327813,6,196,193,195,327761,6,197,192,0,327761,6,198,192,1,327761,6,199,192,2,458832,13,200,197,198,199,196,196670,40,200,196670,45,201,131321,132,131320,202,393281,31,203,16,28,30,262205,6,204,203,327866,35,205,204,138,196855,207,0,262394,205,206,274,131320,206,393281,31,209,16,41,30,262205,6,210,209,327866,35,211,210,138,196855,214,0,262394,211,213,230,131320,213,327745,57,215,46,56,262205,6,216,215,393281,31,217,16,41,56,262205,6,218,217,327811,6,219,216,218,393281,31,221,16,41,60,262205,6,222,221,393281,31,223,16,41,56,262205,6,224,223,327811,6,225,222,224,458764,6,226,1,40,220,225,327816,6,227,219,226,524300,6,229,1,43,227,150,228,196670,212,229,131321,214,131320,230,196670,212,231,131321,214,131320,214,262205,6,232,212,196670,208,232,262205,6,236,208,327813,6,237,235,236,262254,17,238,237,262255,6,239,238,327809,6,240,234,239,196670,233,240,262205,6,241,233,393296,110,242,241,241,241,327809,110,246,242,245,393296,110,248,247,247,247,327816,110,249,246,248,393281,31,250,16,41,144,262205,6,251,250,327761,6,252,249,0,327761,6,253,249,1,327761,6,254,249,2,458832,13,255,252,253,254,251,196670,40,255,327745,57,256,11,56,262205,6,257,256,327745,57,258,11,60,262205,6,259,258,262271,6,260,259,327760,7,261,257,260,327745,19,262,16,28,262205,13,263,262,458831,7,264,263,263,0,1,327811,7,265,261,264,393281,31,266,16,28,144,262205,6,267,266,327760,7,268,267,267,327816,7,269,265,268,327809,7,270,201,269,524300,7,273,1,43,270,271,272,196670,45,273,131321,207,131320,274,327745,19,275,16,41,262205,13,276,275,196670,40,276,196670,45,201,131321,207,131320,207,131321,132,131320,132,131321,54,131320,54,131321,38,131320,38,262205,7,281,9,327761,6,282,281,0,327761,6,283,281,1,458832,13,284,282,283,150,228,327745,39,285,280,18,196670,285,284,65789,65592};
 diff -ruN a/compact/world_map.h b/compact/world_map.h
 --- a/compact/world_map.h	1969-12-31 19:00:00.000000000 -0500
-+++ b/compact/world_map.h	2026-12-29 00:32:19.457800100 -0500
++++ b/compact/world_map.h	2026-12-29 00:57:22.888056800 -0500
 @@ -0,0 +1,113 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +// Hunter's Atlas for Lantern Engine: the world map. Where every place lies, which of them the hunter has unlocked, and the passages
@@ -1401,8 +1418,8 @@ diff -ruN a/compact/world_map.h b/compact/world_map.h
 +}
 +} // namespace BbWorld
 diff -ruN a/native/gpu/shim/bbport_map.h b/native/gpu/shim/bbport_map.h
---- a/native/gpu/shim/bbport_map.h	2026-12-29 00:32:19.380154500 -0500
-+++ b/native/gpu/shim/bbport_map.h	2026-12-29 00:32:19.552037900 -0500
+--- a/native/gpu/shim/bbport_map.h	2026-12-29 00:57:22.812321200 -0500
++++ b/native/gpu/shim/bbport_map.h	2026-12-29 00:57:22.981339500 -0500
 @@ -1,4 +1,5 @@
  // SPDX-License-Identifier: GPL-2.0-or-later
 +// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (triggers). See build/CHANGES.txt.
@@ -1418,8 +1435,8 @@ diff -ruN a/native/gpu/shim/bbport_map.h b/native/gpu/shim/bbport_map.h
  void Tick();
  bool HandleEvent(const SDL_Event& event);
 diff -ruN a/native/gpu/shim/bbport_map_art.cpp b/native/gpu/shim/bbport_map_art.cpp
---- a/native/gpu/shim/bbport_map_art.cpp	2026-12-29 00:32:19.370959700 -0500
-+++ b/native/gpu/shim/bbport_map_art.cpp	2026-12-29 00:32:19.547007600 -0500
+--- a/native/gpu/shim/bbport_map_art.cpp	2026-12-29 00:57:22.804811100 -0500
++++ b/native/gpu/shim/bbport_map_art.cpp	2026-12-29 00:57:22.976337700 -0500
 @@ -1,4 +1,5 @@
  // SPDX-License-Identifier: GPL-2.0-or-later
 +// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (lamp marks, world map). See build/CHANGES.txt.
@@ -1539,8 +1556,8 @@ diff -ruN a/native/gpu/shim/bbport_map_art.cpp b/native/gpu/shim/bbport_map_art.
  
  void DrawFloorTriangle(ImDrawList* draw, const ImVec2 screen[3],
 diff -ruN a/native/gpu/shim/bbport_map_art.h b/native/gpu/shim/bbport_map_art.h
---- a/native/gpu/shim/bbport_map_art.h	2026-12-29 00:32:19.379155700 -0500
-+++ b/native/gpu/shim/bbport_map_art.h	2026-12-29 00:32:19.547007600 -0500
+--- a/native/gpu/shim/bbport_map_art.h	2026-12-29 00:57:22.810817000 -0500
++++ b/native/gpu/shim/bbport_map_art.h	2026-12-29 00:57:22.983851400 -0500
 @@ -1,4 +1,5 @@
  // SPDX-License-Identifier: GPL-2.0-or-later
 +// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (lamp marks, world map). See build/CHANGES.txt.
@@ -1562,8 +1579,8 @@ diff -ruN a/native/gpu/shim/bbport_map_art.h b/native/gpu/shim/bbport_map_art.h
 +
  } // namespace BbMapArt
 diff -ruN a/native/gpu/shim/bbport_map_features.cpp b/native/gpu/shim/bbport_map_features.cpp
---- a/native/gpu/shim/bbport_map_features.cpp	2026-12-29 00:32:19.373006700 -0500
-+++ b/native/gpu/shim/bbport_map_features.cpp	2026-12-29 00:32:19.544491300 -0500
+--- a/native/gpu/shim/bbport_map_features.cpp	2026-12-29 00:57:22.806818600 -0500
++++ b/native/gpu/shim/bbport_map_features.cpp	2026-12-29 00:57:22.984853500 -0500
 @@ -1,5 +1,7 @@
  // SPDX-License-Identifier: GPL-2.0-or-later
 +// Changed 2026-12-29 for Hunter's Atlas for Lantern Engine (the filter list, bosses, people, enemies and notes). See build/CHANGES.txt.
@@ -1589,7 +1606,7 @@ diff -ruN a/native/gpu/shim/bbport_map_features.cpp b/native/gpu/shim/bbport_map
 +    std::vector<Spot> result;if(!items||!valid)return result;
 +    auto a=areas.find(area);if(a==areas.end())return result;
 +    for(const auto& spot:a->value("spots",Json::array())) {
-+        Spot out;out.kind=spot.at("kind");if(!BbFilter::On(out.kind))continue;
++        Spot out;out.kind=spot.at("kind");if(!BbFilter::On(out.kind)||!requirements(spot))continue;
 +        const auto& p=spot.at("pos");if(p.size()!=3||!Revealed(area,p[0],p[1],p[2]))continue;
 +        out.x=p[0];out.y=p[1];out.z=p[2];out.label=spot.at("name");
 +        if(const unsigned id=spot.value("flag",0u))out.done=flag(id)==1;
@@ -1603,8 +1620,8 @@ diff -ruN a/native/gpu/shim/bbport_map_features.cpp b/native/gpu/shim/bbport_map
 +}
  }
 diff -ruN a/native/gpu/shim/bbport_map_features.h b/native/gpu/shim/bbport_map_features.h
---- a/native/gpu/shim/bbport_map_features.h	2026-12-29 00:32:19.376007200 -0500
-+++ b/native/gpu/shim/bbport_map_features.h	2026-12-29 00:32:19.548007400 -0500
+--- a/native/gpu/shim/bbport_map_features.h	2026-12-29 00:57:22.808816900 -0500
++++ b/native/gpu/shim/bbport_map_features.h	2026-12-29 00:57:22.987851700 -0500
 @@ -1,4 +1,5 @@
  // SPDX-License-Identifier: GPL-2.0-or-later
 +// Changed 2026-12-29 for Hunter's Atlas for Lantern Engine (the filter list, bosses, people, enemies and notes). See build/CHANGES.txt.
@@ -1620,8 +1637,8 @@ diff -ruN a/native/gpu/shim/bbport_map_features.h b/native/gpu/shim/bbport_map_f
 +std::vector<Spot> Spots(const std::string& area);
  }
 diff -ruN a/native/gpu/shim/bbport_map_static.h b/native/gpu/shim/bbport_map_static.h
---- a/native/gpu/shim/bbport_map_static.h	2026-12-29 00:32:19.375007400 -0500
-+++ b/native/gpu/shim/bbport_map_static.h	2026-12-29 00:32:19.549007100 -0500
+--- a/native/gpu/shim/bbport_map_static.h	2026-12-29 00:57:22.808816900 -0500
++++ b/native/gpu/shim/bbport_map_static.h	2026-12-29 00:57:22.977337700 -0500
 @@ -1,4 +1,5 @@
  // SPDX-License-Identifier: GPL-2.0-or-later
 +// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (turning view). See build/CHANGES.txt.

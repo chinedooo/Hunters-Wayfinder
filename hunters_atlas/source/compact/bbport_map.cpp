@@ -1115,6 +1115,7 @@ void Draw() {
     }
     if(!travel_message.empty())draw->AddText(font,14*scale,at(175,634),paper,travel_message.c_str());
     if(!BbMapFeatures::Error().empty())draw->AddText(font,12*scale,at(175,614),muted,BbMapFeatures::Error().c_str());
+    BbFilter::Beside(selected>=0?areas[selected].id:std::string());
     if((illustrated||world>0)&&IllustratedLegend(draw,font,layout,scale,controller,1-world)){Save();runtime_audio_menu_event(1);}
     if(!card.empty()) { // what the cursor or the mouse is on
         std::vector<std::string> lines;

@@ -2,6 +2,12 @@
 
 The add-on by version, newest first. More detail is in `hunters_atlas/source/build/CHANGES.txt`.
 
+## 0.8: Chime Maidens
+
+- The Chime Maidens of Yahar'gul have their own row in the list, shown only beside Yahar'gul.
+- A maiden the hunter has killed disappears from the map until the hunter rests or dies.
+- A stick that is held while the map closes works in the game at once.
+
 ## 0.7: Filter list
 
 - Tick what the map should show: lamps, bosses, NPCs, hostile hunters, one-time drops, weapons and attire, keys, runes, blood gems, notes, gates, ladders and more.

@@ -57,15 +57,16 @@ inline bool IllustratedLegend(ImDrawList* draw, ImFont* font,
         BbWorld::Text(draw, font, size * scale, point(x, y), color, value, 1.0f, scale);
     };
 
-    constexpr float first_y = 128, row_h = 18.4f, box_x = panel_x + 2, icon_x = panel_x + 29, text_x = panel_x + 44;
+    constexpr float first_y = 128, row_h = 17.5f, box_x = panel_x + 2, icon_x = panel_x + 29, text_x = panel_x + 44;
     const ImGuiIO& io = ImGui::GetIO();
     bool changed = false;
     const int rows = near_part > .5f ? BbFilter::kCount : BbFilter::kOnWorld;
-    for (int i = 0; i < BbFilter::kCount; ++i) {
+    for (int i = 0, line = 0; i < BbFilter::kCount; ++i) {
+        if (!BbFilter::Listed(i)) continue;
         const bool world_too = i < BbFilter::kOnWorld;
         if (!world_too && near_part <= 0.0f) break;
         auto& kind = BbFilter::kinds[i];
-        const float y = first_y + i * row_h;
+        const float y = first_y + line++ * row_h;
         const auto tone = [&](ImU32 c) { return BbWorld::Fade(world_too ? c : faded(c), kind.on ? 1.0f : .5f); };
         const auto bounds = rect(panel_x - 4, y - row_h * .5f, panel_w + 8, row_h);
         const bool over = i < rows && io.MousePos.x >= bounds.first.x && io.MousePos.x < bounds.second.x &&

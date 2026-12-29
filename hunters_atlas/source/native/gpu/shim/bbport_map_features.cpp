@@ -164,7 +164,7 @@ std::vector<Spot> Spots(const std::string& area) {
     std::vector<Spot> result;if(!items||!valid)return result;
     auto a=areas.find(area);if(a==areas.end())return result;
     for(const auto& spot:a->value("spots",Json::array())) {
-        Spot out;out.kind=spot.at("kind");if(!BbFilter::On(out.kind))continue;
+        Spot out;out.kind=spot.at("kind");if(!BbFilter::On(out.kind)||!requirements(spot))continue;
         const auto& p=spot.at("pos");if(p.size()!=3||!Revealed(area,p[0],p[1],p[2]))continue;
         out.x=p[0];out.y=p[1];out.z=p[2];out.label=spot.at("name");
         if(const unsigned id=spot.value("flag",0u))out.done=flag(id)==1;

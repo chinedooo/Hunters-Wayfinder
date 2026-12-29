@@ -53,7 +53,7 @@ Changes to the map files (maps-baked, from Hunters-Atlas-3.1-Lantern.zip)
   passages start and end was read from the game's own event files. The idea of the arrows and the two lamps is from the map by Filipe Ramos.
 - art\icons.bbra has two more pictures, the lit lamp and the boss lamp: the lantern of that sheet, tinted purple and red, with a glow. Which lamps are boss lamps is listed in world.json.
 - maps\features.json now has every item that lies in the 16 areas, not only vials, Insight, equipment and Coldblood, and also bosses, people, hostile hunters,
-  enemies that carry something once, and notes. Positions, names, amounts and the flags that say what was taken or defeated were read from the game's own files
+  the Chime Maidens, enemies that carry something once, and notes. Positions, names, amounts and the flags that say what was taken or defeated were read from the game's own files
   (.msb, .emevd, gameparam, item and menu texts). Things that swap in New Game+ or appear later in the story are shown by the game's own flags.
 - The other files in maps are unchanged, and so are the other pictures left in art. art\native-font.ttf is not included: the font is read from your copy of the game.
 

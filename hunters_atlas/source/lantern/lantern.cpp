@@ -229,9 +229,8 @@ constexpr uint64_t kHoldMs = 350;
 constexpr int kVolume = 100;                 // per cent of the game's own menu sounds; config\sound.ini can change it
 SYSV int32_t (*pad_read)(int32_t, PadData *);
 std::atomic<bool> view_down{false};          // the controller's View (Back) button, from SDL's events
-struct { uint32_t buttons; unsigned axes, triggers; } release;
+struct { uint32_t buttons; unsigned triggers; } release;
 struct { bool was, waiting, passing; uint64_t since; } view;
-bool AxisHeld(uint8_t v) { return v < 110 || v > 146; }
 
 // Tap View: opens or closes the map. Hold View: what the game gets from it (Gestures). In menus View is left alone.
 bool ViewTap(PadData *p, bool open) {
@@ -260,15 +259,14 @@ void Route(PadData *p) {
     passed = out;
     if (before || Captures()) {
         release.buttons |= raw;
-        for (int i = 0; i < 4; ++i) if (AxisHeld(p->axis[i])) release.axes |= 1u << i;
         for (int i = 0; i < 2; ++i) if (p->trigger[i] > 32) release.triggers |= 1u << i;
         p->buttons = 0; memset(p->axis, 128, 4); memset(p->trigger, 0, 2); p->touches = 0;
         return;
     }
-    // What was held when the map closed reaches the game only after it has been let go.
+    // A button or trigger that was held when the map closed reaches the game only after it has been let go. The sticks work at once,
+    // so a hunter whose stick is already held walks on.
     release.buttons &= raw;
     p->buttons = out & ~release.buttons;
-    for (int i = 0; i < 4; ++i) if (release.axes & (1u << i)) { if (AxisHeld(p->axis[i])) p->axis[i] = 128; else release.axes &= ~(1u << i); }
     for (int i = 0; i < 2; ++i) if (release.triggers & (1u << i)) { if (p->trigger[i] > 32) p->trigger[i] = 0; else release.triggers &= ~(1u << i); }
 }
 SYSV int32_t PadRead(int32_t handle, PadData *p) {
