@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Changed 2026-12-29 for Hunter's Atlas for Lantern Engine (the filter list, bosses, people, enemies and notes). See build/CHANGES.txt.
 #include "bbport_map_features.h"
+#include "map_filter.h"
 #include <SDL3/SDL.h>
 #include <cstdlib>
 #include <cmath>
@@ -108,7 +110,7 @@ const std::vector<Destination>& Destinations(){return destinations;}
 std::vector<int> Available(){std::vector<int> result;for(size_t i=0;i<destinations.size();++i)if(destinations[i].available)result.push_back(int(i));return result;}
 bool TravelEnabled(){return travel;}
 bool ItemsEnabled(){return items;}
-bool ItemCategoryEnabled(const char* category){return items&&(","+categories+",").find(","+std::string(category)+",")!=std::string::npos;}
+bool ItemCategoryEnabled(const char* category){return items&&BbFilter::On(category);}
 bool FogEnabled(){return fog;}
 const std::string& Error(){return error;}
 bool Revealed(const std::string& area,float x,float y,float z) {
@@ -155,6 +157,22 @@ std::vector<Pickup> Pickups(const std::string& area) {
             out.label+=item.at("name").get<std::string>()+" x"+std::to_string(item.at("quantity").get<int>());
         }
         if(!out.category.empty())result.push_back(std::move(out));
+    }
+    return result;
+}
+std::vector<Spot> Spots(const std::string& area) {
+    std::vector<Spot> result;if(!items||!valid)return result;
+    auto a=areas.find(area);if(a==areas.end())return result;
+    for(const auto& spot:a->value("spots",Json::array())) {
+        Spot out;out.kind=spot.at("kind");if(!BbFilter::On(out.kind))continue;
+        const auto& p=spot.at("pos");if(p.size()!=3||!Revealed(area,p[0],p[1],p[2]))continue;
+        out.x=p[0];out.y=p[1];out.z=p[2];out.label=spot.at("name");
+        if(const unsigned id=spot.value("flag",0u))out.done=flag(id)==1;
+        if(out.done&&spot.value("when",std::string())=="gone")continue;
+        if(out.kind=="bosses"&&out.done)out.label+="\nDefeated";
+        if(spot.contains("drops"))for(const auto& drop:spot["drops"])out.label+="\nCarries: "+drop.get<std::string>();
+        if(out.kind=="people"&&area!="m21_00_00_00")out.label+="\nMay not be here yet, or no longer.";
+        result.push_back(std::move(out));
     }
     return result;
 }

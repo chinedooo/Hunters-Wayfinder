@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Changed 2026-12-29 for Hunter's Atlas for Lantern Engine (the filter list, bosses, people, enemies and notes). See build/CHANGES.txt.
 #pragma once
 #include "../../src/runtime_atlas_state.h"
 #include <nlohmann/json.hpp>
@@ -32,4 +33,7 @@ bool Revealed(const std::string& area,float x,float y,float z);
 std::vector<bool> StaticRegionVisibility(const std::string& area);
 bool NpcVisible(const std::string& area,int entity);
 std::vector<Pickup> Pickups(const std::string& area);
+// Bosses, people, hunters, enemies with something to take, and notes.
+struct Spot {float x=0,y=0,z=0;std::string kind,label;bool done=false;};
+std::vector<Spot> Spots(const std::string& area);
 }

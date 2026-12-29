@@ -1,17 +1,18 @@
 diff -ruN a/compact/bbport_map.cpp b/compact/bbport_map.cpp
---- a/compact/bbport_map.cpp	2026-12-29 00:12:54.359893600 -0500
-+++ b/compact/bbport_map.cpp	2026-12-29 00:12:54.464406900 -0500
-@@ -1,7 +1,8 @@
+--- a/compact/bbport_map.cpp	2026-12-29 00:32:19.352731000 -0500
++++ b/compact/bbport_map.cpp	2026-12-29 00:32:19.461800800 -0500
+@@ -1,7 +1,9 @@
  // SPDX-License-Identifier: GPL-2.0-or-later
 +// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (turning view, footer, compass, level control, place line, smooth zoom, world map). See build/CHANGES.txt.
  #include "bbport_map.h"
  #include "illustrated_legend.h"
 -namespace BbMapStatic {bool Illustrated();bool PassageMarkerVisible(float,float,float);}
++#include "map_filter.h"
 +namespace BbMapStatic {bool Illustrated();bool PassageMarkerVisible(float,float,float);bool Shows(const std::string&);}
  #include "bbport_map_static.h"
  #include "../atlas2/measure.h"
  #include "bbport_map_art.h"
-@@ -10,6 +11,7 @@
+@@ -10,6 +12,7 @@
  #include "bbport_map_direction.h"
  #include "bbport_map_controller.h"
  #include "bbport_map_features.h"
@@ -19,7 +20,7 @@ diff -ruN a/compact/bbport_map.cpp b/compact/bbport_map.cpp
  #include "bbport_atlas_menu.h"
  #include "bbport_atlas_paths.h"
  #include "../native/src/runtime_map.h"
-@@ -61,15 +63,31 @@
+@@ -61,15 +64,31 @@
  ImFont* title_font=nullptr;
  std::atomic<bool> open{false};
  int keyboard=0,chord=1,selected=-1,preview_area=-1;
@@ -53,16 +54,16 @@ diff -ruN a/compact/bbport_map.cpp b/compact/bbport_map.cpp
  int selected_destination=-1,travel_dialog=-1;
  bool travel_monitor=false;
  bool map_dragged=false;
-@@ -83,7 +101,7 @@
+@@ -83,7 +102,7 @@
      try {
          std::filesystem::create_directories(config.parent_path());
          auto temp=config;temp+=".tmp";
 -        {std::ofstream f(temp);if(!std::getenv("BB_ATLAS_ENABLED"))f<<"enabled="<<enabled<<"\n";f<<"keyboard="<<keyboard<<"\ncontroller="<<chord<<"\n";if(!f)throw std::runtime_error("settings write failed");}
-+        {std::ofstream f(temp);if(!std::getenv("BB_ATLAS_ENABLED"))f<<"enabled="<<enabled<<"\n";f<<"keyboard="<<keyboard<<"\ncontroller="<<chord<<"\nfacing_up="<<facing_up<<"\n";if(!f)throw std::runtime_error("settings write failed");}
++        {std::ofstream f(temp);if(!std::getenv("BB_ATLAS_ENABLED"))f<<"enabled="<<enabled<<"\n";f<<"keyboard="<<keyboard<<"\ncontroller="<<chord<<"\nfacing_up="<<facing_up<<"\n";for(const auto& k:BbFilter::kinds)f<<"show_"<<k.key<<"="<<k.on<<"\n";if(!f)throw std::runtime_error("settings write failed");}
          // Atomic replacement on Windows. Only this feature's settings are touched.
  #ifdef _WIN32
          if (!MoveFileExW(temp.c_str(),config.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH))throw std::runtime_error("settings replacement failed");
-@@ -218,6 +236,16 @@
+@@ -218,6 +237,16 @@
          for(const auto& t:region.triangles)if(InTriangle(t,location.x,location.z))return region.name;
      return a.name;
  }
@@ -79,7 +80,7 @@ diff -ruN a/compact/bbport_map.cpp b/compact/bbport_map.cpp
  std::string LocationSubtitle(const Area& a) {
      const auto title=LocationTitle(a);
      for(const auto& region:a.named_regions)if(region.name!=title&&location.y>=region.min_y-1&&location.y<=region.max_y+2)
-@@ -229,7 +257,7 @@
+@@ -229,7 +258,7 @@
          if(horizontal>landmark.max_horizontal||dy>landmark.max_vertical)continue;
          const float distance=std::hypot(horizontal,dy);if(distance<best){best=distance;nearest=&landmark;}
      }
@@ -88,7 +89,7 @@ diff -ruN a/compact/bbport_map.cpp b/compact/bbport_map.cpp
  }
  float MapUiScale() {
      const auto size=ImGui::GetIO().DisplaySize;
-@@ -240,23 +268,48 @@
+@@ -240,23 +269,55 @@
      const auto& a=areas[selected];cx=(a.bounds[0]+a.bounds[2])*0.5f;cz=(a.bounds[1]+a.bounds[3])*0.5f;
      const auto size=ImGui::GetIO().DisplaySize;
      const auto canvas=BbAtlasStyle::Layout(size.x,size.y).Canvas();
@@ -119,6 +120,13 @@ diff -ruN a/compact/bbport_map.cpp b/compact/bbport_map.cpp
 +void ToggleFacing(){facing_up=!facing_up;Save();}
 +// The level shown where passages cross: one button further along the row Auto, Lower, Upper.
 +void StepLevel(int step){if(BbMapStatic::Illustrated()&&(!BbWorld::Ready()||zoom>BbWorld::kWorld*MapUiScale())){StepPassageView(step);runtime_audio_menu_event(0);}}
++// The list of what the map shows: up and down move in it, A or Enter ticks.
++std::atomic<int> filter_way{0};std::atomic<uint64_t> filter_since{0};
++bool OnWorldMap(){return BbWorld::Ready()&&zoom<=BbWorld::kWorld*MapUiScale();}
++void StepFilter(int way){BbFilter::Step(way,OnWorldMap());runtime_audio_menu_event(0);}
++void HoldFilter(int way){filter_way=way;filter_since=SDL_GetTicks()+380;if(way)StepFilter(way);}
++void RepeatFilter(){const int way=filter_way.load();const uint64_t now=SDL_GetTicks();if(way&&now>=filter_since.load()){filter_since=now+85;StepFilter(way);}}
++void TickFilter(){if(!BbFilter::row_shown){BbFilter::row_shown=true;runtime_audio_menu_event(0);return;}if(OnWorldMap())BbFilter::row=std::min(BbFilter::row,BbFilter::kOnWorld-1);auto& k=BbFilter::kinds[BbFilter::row];k.on=!k.on;Save();runtime_audio_menu_event(1);}
 +// One frame of zooming, from every source at once.
 +void MoveZoom(float wheel,float nearest,float seconds) {
 +    const float scale=MapUiScale();const int key=zoom_key.load();
@@ -134,27 +142,29 @@ diff -ruN a/compact/bbport_map.cpp b/compact/bbport_map.cpp
  void SetOpen(bool value) {
      std::lock_guard<std::recursive_mutex> map_guard(map_mutex);
      open=enabled && value;padx=pady=0;
-     pointer_x=pointer_y=0;cycle_request=0;confirm_request=false;back_request=false;
+-    pointer_x=pointer_y=0;cycle_request=0;confirm_request=false;back_request=false;
 -    pad_armed=false;zoom_request=zoom_held=0;
 -    cursor_u=cursor_v=.5f;selected_destination=-1;travel_dialog=-1;
 -    if(open){runtime_map_location(&location);Recenter();preview_active=false;preview_area=-1;}
++    filter_way=0;pointer_x=pointer_y=0;cycle_request=0;confirm_request=false;back_request=false;
 +    pad_armed=false;zoom_push=zoom_held=0;zoom_key=0;turn_snap=true;
 +    cursor_u=cursor_v=.5f;cursor_active=cursor_on=false;selected_destination=-1;travel_dialog=-1;
 +    if(open){runtime_map_location(&location);Start();}
  }
  int AutoLayerV1(const Area& a) {
      int nearest=-1,local=-1;float distance=std::numeric_limits<float>::infinity(),local_distance=std::numeric_limits<float>::infinity();
-@@ -313,7 +366,8 @@
+@@ -313,7 +374,9 @@
          const auto key=line.substr(0,eq);int value=std::atoi(line.c_str()+eq+1);
          if(key=="enabled")enabled=value!=0;
          if(key=="keyboard")keyboard=std::clamp(value,0,2);
 -        if(key=="controller")chord=std::clamp(value,0,2);
 +        if(key=="controller")chord=value>2?0:std::clamp(value,0,2);
 +        if(key=="facing_up")facing_up=value!=0;
++        for(auto& k:BbFilter::kinds)if(key==std::string("show_")+k.key)k.on=value!=0;
      }
      if(const char* forced=std::getenv("BB_ATLAS_ENABLED"))enabled=std::atoi(forced)!=0;
      try {
-@@ -329,6 +383,7 @@
+@@ -329,6 +392,7 @@
      }catch(const std::exception& e){atlas_error=e.what();}
      LoadNameCatalog();
      BbMapFeatures::Init(directory);
@@ -162,7 +172,7 @@ diff -ruN a/compact/bbport_map.cpp b/compact/bbport_map.cpp
      std::printf("Map: %zu areas, %s toggles, enabled=%d\n",areas.size(),key_names[keyboard],enabled);
      controller_chord.SetEnabled(enabled && chord==2);
  }
-@@ -337,24 +392,31 @@
+@@ -337,24 +401,33 @@
  int ShortcutMode(){return chord;}
  bool UsesControllerGlyphs(){return BbAtlasMenu::UsesControllerGlyphs();}
  void OpenFromMenu(){SetOpen(true);}
@@ -179,6 +189,8 @@ diff -ruN a/compact/bbport_map.cpp b/compact/bbport_map.cpp
 +        if(way==0x80u)StepLevel(-1);
 +        if(way==0x20u)StepLevel(1);
 +    }
++    if(const unsigned way=rising&0x50u;travel_dialog<0 && way && (held&0xf0u)==way && way!=0x50u)HoldFilter(way==0x10u?-1:1);
++    else if(filter_way.load() && !(held&(filter_way.load()<0?0x10u:0x40u)))filter_way=0;
      if((held&0xc00u)!=0xc00u && (rising&0xc00u)==0x400u)cycle_request=-1;
      if((held&0xc00u)!=0xc00u && (rising&0xc00u)==0x800u)cycle_request=1;
 -    if((rising&0x300u)==0x100u)zoom_request=-1;
@@ -199,11 +211,12 @@ diff -ruN a/compact/bbport_map.cpp b/compact/bbport_map.cpp
  void Back(){back_request=true;}
  namespace {
  struct QaMouse {std::string action;float x=0,y=0,wheel=0;};
-@@ -536,16 +598,21 @@
+@@ -536,16 +609,24 @@
  bool HandleEvent(const SDL_Event& e) {
      std::lock_guard<std::recursive_mutex> map_guard(map_mutex);
      if(controller_chord.HandleEvent(e))return true;
 +    if(e.type==SDL_EVENT_KEY_UP&&(e.key.key==SDLK_MINUS||e.key.key==SDLK_KP_MINUS||e.key.key==SDLK_EQUALS||e.key.key==SDLK_KP_PLUS))zoom_key=0;
++    if(e.type==SDL_EVENT_KEY_UP&&(e.key.key==SDLK_UP||e.key.key==SDLK_DOWN))filter_way=0;
      if(!enabled)return false;
 +    auto step=[](int way){zoom_push.fetch_add(way*.2231f);zoom_key=way;zoom_key_since=SDL_GetTicks();zoom_at_pointer=false;return true;};
      if(e.type==SDL_EVENT_KEY_DOWN && !e.key.repeat) {
@@ -218,12 +231,14 @@ diff -ruN a/compact/bbport_map.cpp b/compact/bbport_map.cpp
 +        if(open && (e.key.key==SDLK_EQUALS || e.key.key==SDLK_KP_PLUS))return step(1);
          if(open && e.key.key==SDLK_HOME){Recenter();return true;}
 +        if(open && e.key.key==SDLK_R){ToggleFacing();return true;}
++        if(open && (e.key.key==SDLK_UP||e.key.key==SDLK_DOWN)){HoldFilter(e.key.key==SDLK_UP?-1:1);return true;}
++        if(open && e.key.key==SDLK_SPACE){confirm_request=true;return true;}
 +        if(open && e.key.key==SDLK_LEFT){StepLevel(-1);return true;}
 +        if(open && e.key.key==SDLK_RIGHT){StepLevel(1);return true;}
          if(open && e.key.key==SDLK_H){elevation_shading=!elevation_shading;return true;}
      }
      // Actual mapped controller input is routed once at runtime_pad's logical
-@@ -567,7 +634,7 @@
+@@ -567,7 +648,7 @@
      ImGui::TextWrapped("Select Map in the game's quick menu, or click its fourth tile. Back returns to the same menu. Keyboard and controller shortcuts are optional.");
      if(!atlas_error.empty())ImGui::TextWrapped("Map data unavailable: %s",atlas_error.c_str());
  }
@@ -232,7 +247,7 @@ diff -ruN a/compact/bbport_map.cpp b/compact/bbport_map.cpp
  void SetTitleFont(ImFont* font){title_font=font;}
  ImFont* TitleFont(){return title_font?title_font:ImGui::GetFont();}
  void Draw() {
-@@ -575,7 +642,7 @@
+@@ -575,7 +656,7 @@
      Atlas2Measure::Scope measure_scope(measurement);
      if(!open)return;
      const float current_ui_scale=MapUiScale();
@@ -241,16 +256,17 @@ diff -ruN a/compact/bbport_map.cpp b/compact/bbport_map.cpp
      zoom_ui_scale=current_ui_scale;
      runtime_map_location(&location);
      if(BbMapStatic::Enabled()&&!location.valid)BbMapStatic::Select({},0,0,0,false);
-@@ -583,8 +650,6 @@
+@@ -583,8 +664,7 @@
      const bool cancel_dialog=back_request.exchange(false);
      if(cancel_dialog && travel_dialog<0){Close();return;}
      const bool confirm=confirm_request.exchange(false),dialog_was_open=travel_dialog>=0;
 -    int zoom_step=zoom_request.exchange(0);
 -    if(!dialog_was_open){if(zoom_step)zoom_repeat=SDL_GetTicks();else if(zoom_held&&SDL_GetTicks()-zoom_repeat>=180){zoom_step=zoom_held;zoom_repeat=SDL_GetTicks();}if(zoom_step)zoom=std::clamp(zoom*(zoom_step>0?1.25f:.8f),.15f*MapUiScale(),25.f*MapUiScale());}
++    RepeatFilter();if(confirm&&!BbMapFeatures::TravelEnabled())TickFilter();
      const int direction=cycle_request.exchange(0);
      const auto& destinations=BbMapFeatures::Destinations();
      Json drawn_lamps=Json::array();
-@@ -600,9 +665,25 @@
+@@ -600,9 +680,25 @@
      }
      const int current=CurrentArea();
      if(!preview_active) {
@@ -278,7 +294,7 @@ diff -ruN a/compact/bbport_map.cpp b/compact/bbport_map.cpp
      auto* vp=ImGui::GetMainViewport();const float scale=MapUiScale();
      ImGui::SetNextWindowPos(vp->Pos);ImGui::SetNextWindowSize(vp->Size);
      ImGui::SetNextWindowBgAlpha(1.0f);
-@@ -638,15 +719,19 @@
+@@ -638,15 +734,19 @@
          };
          auto bounds=glyphBounds(size);
          if(bounds.second-bounds.first>region_height*scale){size*=region_height*scale/(bounds.second-bounds.first);bounds=glyphBounds(size);extent=font->CalcTextSizeA(size,FLT_MAX,0,text.c_str());}
@@ -300,7 +316,7 @@ diff -ruN a/compact/bbport_map.cpp b/compact/bbport_map.cpp
      const bool illustrated=BbMapStatic::Illustrated();
      const auto canvas=layout.Canvas();
      const ImVec2 origin(canvas.x,canvas.y),canvas_size(canvas.w,canvas.h);
-@@ -656,14 +741,84 @@
+@@ -656,14 +756,84 @@
      const bool hovered=ImGui::IsItemHovered();const ImVec2 canvas_center(origin.x+canvas_size.x*.5f,origin.y+canvas_size.y*.5f);
      if(ImGui::IsMouseClicked(ImGuiMouseButton_Left))map_dragged=false;
      if(hovered&&ImGui::IsMouseDragging(ImGuiMouseButton_Left))map_dragged=true;
@@ -392,7 +408,7 @@ diff -ruN a/compact/bbport_map.cpp b/compact/bbport_map.cpp
      auto outline=[&](const std::vector<Point>& ring,ImU32 color,float width){for(size_t i=0;i<ring.size();++i){const auto a=ring[i],b=ring[(i+1)%ring.size()];if(visible(std::min(a.x,b.x),std::min(a.z,b.z),std::max(a.x,b.x),std::max(a.z,b.z)))draw->AddLine(project(a.x,a.z),project(b.x,b.z),color,width);}};
      if(!available){const char* message=location.valid?"Map data is not available for this location":"Your position is unavailable while loading or outside a supported area";const ImVec2 extent=font->CalcTextSizeA(20*scale,FLT_MAX,0,message);draw->AddText(font,20*scale,ImVec2(canvas_center.x-extent.x*.5f,canvas_center.y-10*scale),muted,message);}
      else {
-@@ -774,36 +929,88 @@
+@@ -774,36 +944,97 @@
              const float wall=std::clamp(zoom*.13f,2.5f*scale,5.0f*scale);for(const auto& w:layer.walls)if(visible(std::min(w.a.x,w.b.x),std::min(w.a.z,w.b.z),std::max(w.a.x,w.b.x),std::max(w.a.z,w.b.z)))draw->AddLine(project(w.a.x,w.a.z),project(w.b.x,w.b.z),IM_COL32(15,18,19,255),wall);
          }
          }
@@ -432,7 +448,7 @@ diff -ruN a/compact/bbport_map.cpp b/compact/bbport_map.cpp
 -            if(!BbAtlasStyle::Layout::LampOnMap(d.area==a.id,d.discovered))continue;
 -            if(illustrated&&!BbMapStatic::PassageMarkerVisible(d.x,d.y,d.z))continue;
 -            const auto p=project(d.x,d.z);if(p.x<origin.x||p.y<origin.y||p.x>origin.x+canvas_size.x||p.y>origin.y+canvas_size.y)continue;
-+            if(!d.discovered)continue;
++            if(!d.discovered||!BbFilter::On(BbWorld::Boss(d)?"boss_lamps":"lamps"))continue;
 +            const int its=pictured?BbWorld::PlaceOf(d.area,d.x,d.z):-1;const bool front=here&&its==place;
 +            const bool under=here&&illustrated&&!BbMapStatic::PassageMarkerVisible(d.x,d.y,d.z); // beneath another floor: only the world map shows it
 +            const float shown=!pictured?(under?0.f:1.f):picture<1?(!here||under?0.f:front?1.f:marks):world+(front&&!under?(1-world)*BbWorld::places[its].front:0.f);
@@ -454,15 +470,25 @@ diff -ruN a/compact/bbport_map.cpp b/compact/bbport_map.cpp
          }
 -        for(const auto& m:a.markers)if(BbMapFeatures::Revealed(a.id,m.x,m.y,m.z)&&(m.kind!="npc"||BbMapFeatures::NpcVisible(a.id,m.entity)))marker(m.x,m.y,m.z,m.kind,m.name);
 -        for(const auto& pickup:BbMapFeatures::Pickups(a.id)) {
-+        if(marks>0)for(const auto& m:a.markers)if(BbMapFeatures::Revealed(a.id,m.x,m.y,m.z)&&(m.kind!="npc"||BbMapFeatures::NpcVisible(a.id,m.entity)))marker(m.x,m.y,m.z,m.kind,m.name);
++        if(marks>0)for(const auto& m:a.markers)if(m.kind!="npc"&&(m.kind=="gate"?BbFilter::On("gates"):m.kind=="ladder"?BbFilter::On("ladders"):true)&&BbMapFeatures::Revealed(a.id,m.x,m.y,m.z))marker(m.x,m.y,m.z,m.kind,m.name);
 +        if(marks>0)for(const auto& pickup:BbMapFeatures::Pickups(a.id)) {
              if(illustrated?!BbMapStatic::PassageMarkerVisible(pickup.x,pickup.y,pickup.z):(active>=0&&std::abs(pickup.y-a.layers[active].anchor)>std::max(3.f,a.layers[active].span)))continue;
              const auto p=project(pickup.x,pickup.z);if(p.x<origin.x||p.y<origin.y||p.x>origin.x+canvas_size.x||p.y>origin.y+canvas_size.y)continue;
-             const ImU32 color=pickup.category=="healing"?IM_COL32(230,81,76,255):pickup.category=="insight"?IM_COL32(189,121,234,255):pickup.category=="equipment"?IM_COL32(93,172,242,255):IM_COL32(235,193,79,255);
+-            const ImU32 color=pickup.category=="healing"?IM_COL32(230,81,76,255):pickup.category=="insight"?IM_COL32(189,121,234,255):pickup.category=="equipment"?IM_COL32(93,172,242,255):IM_COL32(235,193,79,255);
 -            draw->AddCircleFilled(p,4.1f*scale,IM_COL32(20,22,24,255),12);if(illustrated)IllustratedPickupSymbol(draw,p,3.f*scale,color,pickup.category=="healing"?0:pickup.category=="insight"?1:pickup.category=="equipment"?2:3);else draw->AddCircleFilled(p,3.f*scale,color,12);
 -            if(!dialog_was_open&&std::hypot(pointer.x-p.x,pointer.y-p.y)<9*scale)ImGui::SetTooltip("%s",pickup.label.c_str());
-+            draw->AddCircleFilled(p,4.1f*scale,BbWorld::Fade(IM_COL32(20,22,24,255),marks),12);if(illustrated)IllustratedPickupSymbol(draw,p,3.f*scale,BbWorld::Fade(color,marks),pickup.category=="healing"?0:pickup.category=="insight"?1:pickup.category=="equipment"?2:3);else draw->AddCircleFilled(p,3.f*scale,color,12);
-+            if(marks>.5f)touch(p,11,9,pickup.label,color,pickup.category=="healing"?0:pickup.category=="insight"?1:pickup.category=="equipment"?2:3);
++            const auto* kind=BbFilter::Find(pickup.category);if(!kind)continue;
++            draw->AddCircleFilled(p,5.4f*scale,BbWorld::Fade(IM_COL32(20,22,24,255),marks),14);BbFilter::Symbol(draw,p,3.5f*scale,BbWorld::Fade(kind->colour,marks),kind->shape);
++            if(marks>.5f)touch(p,11,9,pickup.label,kind->colour,kind->shape);
++        }
++        if(marks>0)for(const auto& spot:BbMapFeatures::Spots(a.id)) {
++            if(illustrated?!BbMapStatic::PassageMarkerVisible(spot.x,spot.y,spot.z):(active>=0&&std::abs(spot.y-a.layers[active].anchor)>std::max(3.f,a.layers[active].span)))continue;
++            const auto p=project(spot.x,spot.z);if(p.x<origin.x||p.y<origin.y||p.x>origin.x+canvas_size.x||p.y>origin.y+canvas_size.y)continue;
++            const auto* kind=BbFilter::Find(spot.kind);if(!kind)continue;
++            if(kind->icon){BbMapArt::DrawIcon(draw,kind->icon,p,28*scale,0,BbWorld::Fade(IM_COL32_WHITE,marks));if(marks>.5f)touch(p,15,15,spot.label,paper,-1);continue;}
++            const bool boss=spot.kind=="bosses";const float r=(boss?7.5f:4.2f)*scale,part=marks*(spot.done?.5f:1.f);
++            draw->AddCircleFilled(p,r*1.5f,BbWorld::Fade(IM_COL32(20,22,24,255),part),20);BbFilter::Symbol(draw,p,r,BbWorld::Fade(kind->colour,part),kind->shape);
++            if(marks>.5f)touch(p,boss?16:11,boss?14:9,spot.label,kind->colour,kind->shape);
 +        }
 +        const float hunter=current==selected&&!preview_active?1.f:pictured&&home>=0?world:0.f;
 +        if(hunter>0) {
@@ -495,7 +521,7 @@ diff -ruN a/compact/bbport_map.cpp b/compact/bbport_map.cpp
      }
      // Restore the same background texture at all four edges. Matching UVs
      // preserve the painting; nonoverlapping corner wedges avoid dark seams.
-@@ -814,7 +1021,9 @@
+@@ -814,7 +1045,9 @@
          draw->AddLine(at(x-2,145),at(x-2,621),IM_COL32(112,107,91,35),.5f*scale);
          ornament(x,123,3,IM_COL32(154,144,119,95));ornament(x,643,3,IM_COL32(154,144,119,95));
      }
@@ -506,12 +532,12 @@ diff -ruN a/compact/bbport_map.cpp b/compact/bbport_map.cpp
      // Stack keys in the right artwork gutter, aligned to the material key.
      if(available&&!illustrated){
          constexpr float x=BbAtlasStyle::Layout::key_x;
-@@ -882,16 +1091,33 @@
+@@ -882,16 +1115,33 @@
      }
      if(!travel_message.empty())draw->AddText(font,14*scale,at(175,634),paper,travel_message.c_str());
      if(!BbMapFeatures::Error().empty())draw->AddText(font,12*scale,at(175,614),muted,BbMapFeatures::Error().c_str());
 -    if(illustrated)IllustratedLegend(draw,font,layout,scale,std::getenv("BB_ATLAS_PASSAGE"));
-+    if(illustrated||world>0)IllustratedLegend(draw,font,layout,scale,controller,1-world);
++    if((illustrated||world>0)&&IllustratedLegend(draw,font,layout,scale,controller,1-world)){Save();runtime_audio_menu_event(1);}
 +    if(!card.empty()) { // what the cursor or the mouse is on
 +        std::vector<std::string> lines;
 +        for(size_t from=0;from<=card.size();){const size_t to=std::min(card.find('\n',from),card.size());std::string line=card.substr(from,to-from);if(card_shape>=0&&line.ends_with(" x1"))line.resize(line.size()-3);lines.push_back(std::move(line));from=to+1;}
@@ -542,7 +568,7 @@ diff -ruN a/compact/bbport_map.cpp b/compact/bbport_map.cpp
      controls.push_back({"Recenter",controller?(ps?"Triangle":"Y"):"Home",controller&&!ps?"Y":nullptr,3});
      if(BbMapFeatures::TravelEnabled())controls.push_back({"Travel",controller?(ps?(cancel_cross?"Circle":"Cross"):(cancel_cross?"B":"A")):"Click",nullptr,4});
      controls.push_back({"Back",controller?(ps?(cancel_cross?"Cross":"Circle"):(cancel_cross?"A":"B")):"Esc",controller&&!ps&&!cancel_cross?"B":nullptr,5});
-@@ -905,14 +1131,15 @@
+@@ -905,14 +1155,15 @@
          ImGui::SetCursorScreenPos(ImVec2(box.x+3*scale,box.y));ImGui::PushID(int(i));
          if(ImGui::InvisibleButton("footer",ImVec2(box.w-6*scale,box.h))&&!dialog_was_open){
              if(c.action==1)cycle_request=ImGui::GetIO().MousePos.x>box.x+box.w*.5f?1:-1;
@@ -561,8 +587,8 @@ diff -ruN a/compact/bbport_map.cpp b/compact/bbport_map.cpp
          ImGui::PopID();
          if(c.icon)BbMapArt::DrawIcon(draw,c.icon,ImVec2(px+12*scale,box.y+17*scale),24*scale);
 diff -ruN a/compact/illustrated_draw.h b/compact/illustrated_draw.h
---- a/compact/illustrated_draw.h	2026-12-29 00:12:54.358720200 -0500
-+++ b/compact/illustrated_draw.h	2026-12-29 00:12:54.464406900 -0500
+--- a/compact/illustrated_draw.h	2026-12-29 00:32:19.350728200 -0500
++++ b/compact/illustrated_draw.h	2026-12-29 00:32:19.460807300 -0500
 @@ -1,55 +1,37 @@
  // SPDX-License-Identifier: GPL-2.0-or-later
 -// Precompiled mesh decoding only. All surface union, clipping and strokes are offline.
@@ -645,15 +671,16 @@ diff -ruN a/compact/illustrated_draw.h b/compact/illustrated_draw.h
 + if(f&&n.focus!=f->low&&n.focus!=f->high)n.focus=f->low;
  }
 diff -ruN a/compact/illustrated_legend.h b/compact/illustrated_legend.h
---- a/compact/illustrated_legend.h	2026-12-29 00:12:54.360897100 -0500
-+++ b/compact/illustrated_legend.h	2026-12-29 00:12:54.461406600 -0500
-@@ -1,15 +1,25 @@
+--- a/compact/illustrated_legend.h	2026-12-29 00:32:19.353728400 -0500
++++ b/compact/illustrated_legend.h	2026-12-29 00:32:19.459803600 -0500
+@@ -1,59 +1,47 @@
  // SPDX-License-Identifier: GPL-2.0-or-later
 +// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (levels, lamp marks, no frame). See build/CHANGES.txt.
  #pragma once
  
  #include "bbport_atlas_style.h"
  #include "bbport_map_art.h"
++#include "map_filter.h"
 +#include "world_map.h"
  #include "imgui.h"
  #include <algorithm>
@@ -664,6 +691,30 @@ diff -ruN a/compact/illustrated_legend.h b/compact/illustrated_legend.h
 +#include <cstdio>
  #include <utility>
  
+-inline void IllustratedPickupSymbol(ImDrawList* draw, ImVec2 center, float radius,
+-                              ImU32 color, int shape) {
+-    if (!draw || radius <= 0.0f) return;
+-    if (shape == 0) {
+-        draw->AddCircleFilled(center, radius, color, 16);
+-    } else if (shape == 1) {
+-        const ImVec2 diamond[] = {{center.x, center.y - radius},
+-                                  {center.x + radius, center.y},
+-                                  {center.x, center.y + radius},
+-                                  {center.x - radius, center.y}};
+-        draw->AddConvexPolyFilled(diamond, 4, color);
+-    } else if (shape == 2) {
+-        draw->AddRectFilled({center.x - radius, center.y - radius},
+-                            {center.x + radius, center.y + radius}, color,
+-                            radius * .35f);
+-    } else {
+-        const ImVec2 hex[] = {{center.x - radius, center.y},
+-                              {center.x - radius * .5f, center.y - radius},
+-                              {center.x + radius * .5f, center.y - radius},
+-                              {center.x + radius, center.y},
+-                              {center.x + radius * .5f, center.y + radius},
+-                              {center.x - radius * .5f, center.y + radius}};
+-        draw->AddConvexPolyFilled(hex, 6, color);
+-    }
 +namespace BbMapStatic {int LevelCount();int ChosenLevel();int PlayerLevel();void ChooseLevel(int);std::array<int,3> LevelColour(int);}
 +
 +// One button further along the row Auto, 1, 2, ..., -1 or 1. After the last one comes the first again.
@@ -672,20 +723,20 @@ diff -ruN a/compact/illustrated_legend.h b/compact/illustrated_legend.h
 +    if (count > 2) BbMapStatic::ChooseLevel((BbMapStatic::ChosenLevel() + step + count) % count);
 +}
 +
- inline void IllustratedPickupSymbol(ImDrawList* draw, ImVec2 center, float radius,
-                               ImU32 color, int shape) {
-     if (!draw || radius <= 0.0f) return;
-@@ -36,24 +46,22 @@
-     }
++inline void IllustratedPickupSymbol(ImDrawList* draw, ImVec2 center, float radius, ImU32 color, int shape) {
++    BbFilter::Symbol(draw, center, radius, color, shape);
  }
  
 -// Fixed, non-canvas map key in the reserved right artwork gutter.
-+// The key beside the map, without a frame. near_part: 1 beside an area, 0 beside the world map, which only has lamps.
- inline void IllustratedLegend(ImDrawList* draw, ImFont* font,
+-inline void IllustratedLegend(ImDrawList* draw, ImFont* font,
++// The list beside the map: what it shows, each with a box to tick, and the levels. near_part: 1 beside an area,
++// 0 beside the world map, which only has lamps. True when a box was clicked.
++inline bool IllustratedLegend(ImDrawList* draw, ImFont* font,
                          const BbAtlasStyle::Layout& layout, float scale,
 -                        const char* view) {
+-    if (!draw) return;
 +                        bool controller, float near_part = 1.0f) {
-     if (!draw) return;
++    if (!draw) return false;
      if (!font) font = ImGui::GetFont();
      if (scale <= 0.0f) scale = layout.scale;
  
@@ -710,7 +761,7 @@ diff -ruN a/compact/illustrated_legend.h b/compact/illustrated_legend.h
  
      auto point = [&](float x, float y) {
          const auto p = layout.At(x, y);
-@@ -66,64 +74,31 @@
+@@ -66,134 +54,105 @@
      };
      auto text = [&](const char* value, float x, float y, float size,
                      ImU32 color) {
@@ -747,24 +798,18 @@ diff -ruN a/compact/illustrated_legend.h b/compact/illustrated_legend.h
 -    draw->AddLine(point(panel_x + 12, panel_y + 40),
 -                  point(panel_x + panel_w - 12, panel_y + 40), rule,
 -                  0.75f * scale);
-+    constexpr float icon_x = panel_x + 26, text_x = panel_x + 48;
-+    BbMapArt::DrawIcon(draw, "lamp-lit", point(icon_x, 146), 42.0f * scale);
-+    text("Lamp", text_x, 137, 15.5f, white);
-+    BbMapArt::DrawIcon(draw, "lamp-boss", point(icon_x, 187), 42.0f * scale);
-+    text("Boss Lamp", text_x, 178, 15.5f, white);
-+    if (near_part <= 0.0f) return;
- 
+-
 -    text("NAVIGATION", panel_x + 12, panel_y + 50, 10.0f, muted);
-     struct NavEntry {
-         const char* icon;
-         const char* label;
-     };
-     constexpr NavEntry navigation[] = {
+-    struct NavEntry {
+-        const char* icon;
+-        const char* label;
+-    };
+-    constexpr NavEntry navigation[] = {
 -        {"lamp", "Lamp"},
-         {"ladder", "Ladder"},
-         {"gate", "Gate / door"},
-         {"talk", "NPC"},
-     };
+-        {"ladder", "Ladder"},
+-        {"gate", "Gate / door"},
+-        {"talk", "NPC"},
+-    };
 -    constexpr float nav_start_y = panel_y + 72;
 -    constexpr float nav_row_h = 29.0f;
 -    for (int i = 0; i < 4; ++i) {
@@ -773,38 +818,73 @@ diff -ruN a/compact/illustrated_legend.h b/compact/illustrated_legend.h
 -        BbMapArt::DrawIcon(draw, navigation[i].icon, icon, 21.0f * scale,
 -                           0.0f, IM_COL32(211, 201, 177, 245));
 -        text(navigation[i].label, panel_x + 45, y + 3, 12.5f, paper);
-+    for (int i = 0; i < 3; ++i) {
-+        const float y = 233.0f + i * 32.0f;
-+        BbMapArt::DrawIcon(draw, navigation[i].icon, point(icon_x, y), 25.0f * scale,
-+                           0.0f, faded(IM_COL32(226, 216, 192, 255)));
-+        text(navigation[i].label, text_x, y - 8, 13.5f, paper);
++    constexpr float first_y = 128, row_h = 18.4f, box_x = panel_x + 2, icon_x = panel_x + 29, text_x = panel_x + 44;
++    const ImGuiIO& io = ImGui::GetIO();
++    bool changed = false;
++    const int rows = near_part > .5f ? BbFilter::kCount : BbFilter::kOnWorld;
++    for (int i = 0; i < BbFilter::kCount; ++i) {
++        const bool world_too = i < BbFilter::kOnWorld;
++        if (!world_too && near_part <= 0.0f) break;
++        auto& kind = BbFilter::kinds[i];
++        const float y = first_y + i * row_h;
++        const auto tone = [&](ImU32 c) { return BbWorld::Fade(world_too ? c : faded(c), kind.on ? 1.0f : .5f); };
++        const auto bounds = rect(panel_x - 4, y - row_h * .5f, panel_w + 8, row_h);
++        const bool over = i < rows && io.MousePos.x >= bounds.first.x && io.MousePos.x < bounds.second.x &&
++                          io.MousePos.y >= bounds.first.y && io.MousePos.y < bounds.second.y;
++        const bool here = i < rows && BbFilter::row_shown && i == BbFilter::row;
++        if (over || here)
++            draw->AddRectFilled(bounds.first, bounds.second, here ? IM_COL32(105, 83, 47, 170) : IM_COL32(58, 53, 43, 150), 2 * scale);
++        if (here) draw->AddRect(bounds.first, bounds.second, IM_COL32(236, 208, 146, 230), 2 * scale, 0, 1.1f * scale);
++        const auto box = rect(box_x, y - 5.5f, 11, 11);
++        const ImU32 edge = world_too ? IM_COL32(186, 170, 130, 255) : faded(IM_COL32(186, 170, 130, 255));
++        draw->AddRectFilled(box.first, box.second, world_too ? IM_COL32(16, 17, 17, 220) : faded(IM_COL32(16, 17, 17, 220)), 1.5f * scale);
++        draw->AddRect(box.first, box.second, edge, 1.5f * scale, 0, 1.0f * scale);
++        if (kind.on) {
++            const ImU32 tick = world_too ? IM_COL32(244, 222, 160, 255) : faded(IM_COL32(244, 222, 160, 255));
++            const ImVec2 mark[] = {point(box_x + 2.4f, y + .2f), point(box_x + 4.7f, y + 2.7f), point(box_x + 8.9f, y - 2.8f)};
++            draw->AddPolyline(mark, 3, tick, 0, 1.8f * scale);
++        }
++        if (kind.icon) {
++            BbMapArt::DrawIcon(draw, kind.icon, point(icon_x, y), (world_too ? 25.0f : 19.0f) * scale, 0.0f,
++                               tone(world_too ? IM_COL32_WHITE : IM_COL32(226, 216, 192, 255)));
++        } else {
++            BbFilter::Symbol(draw, point(icon_x, y), 5.0f * scale, tone(kind.colour), kind.shape);
++        }
++        text(kind.label, text_x, y - 7.5f, 12.8f, tone(white));
++        if (over) {
++            ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
++            if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) { kind.on = !kind.on; changed = true; }
++        }
      }
--
++    if (near_part <= 0.0f) return changed;
+ 
 -    draw->AddLine(point(panel_x + 12, panel_y + 194),
 -                  point(panel_x + panel_w - 12, panel_y + 194), rule,
 -                  0.75f * scale);
 -    text("PICKUPS", panel_x + 12, panel_y + 204, 10.0f, muted);
-     struct Pickup {
-         const char* label;
-         ImU32 color;
-@@ -135,65 +110,70 @@
-         {"Equipment", IM_COL32(93, 172, 242, 255), 2},
-         {"Coldblood", IM_COL32(235, 193, 79, 255), 3},
-     };
+-    struct Pickup {
+-        const char* label;
+-        ImU32 color;
+-        int shape;
+-    };
+-    constexpr Pickup pickups[] = {
+-        {"Blood vials", IM_COL32(230, 81, 76, 255), 0},
+-        {"Insight", IM_COL32(189, 121, 234, 255), 1},
+-        {"Equipment", IM_COL32(93, 172, 242, 255), 2},
+-        {"Coldblood", IM_COL32(235, 193, 79, 255), 3},
+-    };
 -    constexpr float pickup_start_y = panel_y + 225;
 -    constexpr float pickup_row_h = 27.0f;
-     for (int i = 0; i < 4; ++i) {
+-    for (int i = 0; i < 4; ++i) {
 -        const ImVec2 center = point(panel_x + 25,
 -                                    pickup_start_y + i * pickup_row_h + 8);
 -        const float r = 4.5f * scale;
 -        IllustratedPickupSymbol(draw, center, r, pickups[i].color, pickups[i].shape);
 -        text(pickups[i].label, panel_x + 45,
 -             pickup_start_y + i * pickup_row_h + 1, 12.5f, paper);
-+        const float y = 340.0f + i * 28.0f;
-+        draw->AddCircleFilled(point(icon_x, y), 7.0f * scale, faded(IM_COL32(12, 13, 14, 190)), 20);
-+        IllustratedPickupSymbol(draw, point(icon_x, y), 4.8f * scale, faded(pickups[i].color), pickups[i].shape);
-+        text(pickups[i].label, text_x, y - 8, 13.5f, paper);
-     }
+-    }
++    constexpr float level_y = 484.0f;
++    text("Levels", panel_x + 2, level_y, 13.5f, paper);
  
 -    draw->AddLine(point(panel_x + 12, panel_y + 343),
 -                  point(panel_x + panel_w - 12, panel_y + 343), rule,
@@ -814,26 +894,23 @@ diff -ruN a/compact/illustrated_legend.h b/compact/illustrated_legend.h
 -    constexpr float control_x = panel_x + 12;
 -    constexpr float control_y = panel_y + 374;
 -    constexpr float control_w = panel_w - 24;
-+    constexpr float level_y = 474.0f;
-+    text("Levels", panel_x + 14, level_y, 13.5f, paper);
-+
 +    // Auto, then every level of this area from the lowest to the highest, each in its own colour.
-+    constexpr float control_x = panel_x + 14;
++    constexpr float control_x = panel_x + 2;
 +    constexpr float control_y = level_y + 23;
-+    constexpr float control_w = panel_w - 26;
++    constexpr float control_w = panel_w - 2;
      constexpr float control_h = 28;
      constexpr float gap = 2;
 -    constexpr float segment_w = (control_w - 2 * gap) / 3;
 -    const char* modes[] = {"auto", "upper", "lower"};
 -    const char* labels[] = {"Auto", "Upper", "Lower"};
+-    const ImGuiIO& io = ImGui::GetIO();
+-    for (int i = 0; i < 3; ++i) {
+-        const float x = control_x + i * (segment_w + gap);
+-        const auto bounds = rect(x, control_y, segment_w, control_h);
 +    constexpr float auto_w = 38;
 +    const int count = BbMapStatic::LevelCount(), chosen = BbMapStatic::ChosenLevel(),
 +              player = BbMapStatic::PlayerLevel();
 +    const float level_w = (control_w - auto_w - count * gap) / std::max(1, count);
-     const ImGuiIO& io = ImGui::GetIO();
--    for (int i = 0; i < 3; ++i) {
--        const float x = control_x + i * (segment_w + gap);
--        const auto bounds = rect(x, control_y, segment_w, control_h);
 +    for (int i = 0; i <= count; ++i) {
 +        const float x = i ? control_x + auto_w + gap + (i - 1) * (level_w + gap) : control_x;
 +        const float w = i ? level_w : auto_w;
@@ -899,15 +976,117 @@ diff -ruN a/compact/illustrated_legend.h b/compact/illustrated_legend.h
 -    draw->PopClipRect();
 +    char line[64] = "1 is the lowest level.";
 +    if (player) std::snprintf(line, sizeof line, "You are on level %d.", player);
-+    text(line, panel_x + 14, control_y + 42, 10.5f, player ? paper : dim);
-+    text("Lighter floors are higher.", panel_x + 14, control_y + 60, 10.5f, muted);
-+    text("Steps mark stairs and ramps.", panel_x + 14, control_y + 76, 10.5f, muted);
-+    text(controller ? "D-pad left/right: change level" : "Left/right arrow: change level", panel_x + 14, control_y + 98,
-+         10.5f, dim);
++    text(line, panel_x + 2, control_y + 42, 10.5f, player ? paper : dim);
++    text("Lighter floors are higher.", panel_x + 2, control_y + 57, 10.5f, muted);
++    text(controller ? "D-pad up/down: move, A: tick" : "Up/down arrow: move, Enter: tick", panel_x + 2, control_y + 78, 10.5f, dim);
++    text(controller ? "D-pad left/right: change level" : "Left/right arrow: change level", panel_x + 2, control_y + 93, 10.5f, dim);
++    return changed;
  }
+diff -ruN a/compact/map_filter.h b/compact/map_filter.h
+--- a/compact/map_filter.h	1969-12-31 19:00:00.000000000 -0500
++++ b/compact/map_filter.h	2026-12-29 00:32:19.461800800 -0500
+@@ -0,0 +1,98 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++// Added 2026-12-29 for Hunter's Atlas for Lantern Engine: what the map shows, chosen from the list beside it.
++#pragma once
++
++#include "imgui.h"
++#include <algorithm>
++#include <cmath>
++#include <iterator>
++#include <string>
++
++namespace BbFilter {
++struct Kind {
++    const char* key;    // as in features.json and in settings.ini
++    const char* label;
++    const char* icon;   // a drawing from the icon sheet, or
++    ImU32 colour;       // a small symbol of this colour
++    int shape;
++    bool on;
++};
++enum Shape { Dot, Diamond, Square, Hexagon, Up, Down, Cross, Plus, Star, Skull, Page, Drop };
++inline Kind kinds[] = {
++    {"lamps", "Lamp", "lamp-lit", 0, -1, true},
++    {"boss_lamps", "Boss Lamp", "lamp-boss", 0, -1, true},
++    {"bosses", "Bosses", nullptr, IM_COL32(222, 74, 66, 255), Skull, false},
++    {"people", "NPCs", "talk", 0, -1, false},
++    {"hunters", "Hostile hunters", nullptr, IM_COL32(240, 120, 70, 255), Cross, false},
++    {"loot", "Loot enemies", nullptr, IM_COL32(214, 150, 110, 255), Down, false},
++    {"gear", "Weapons and attire", nullptr, IM_COL32(93, 172, 242, 255), Square, true},
++    {"keys", "Keys and badges", nullptr, IM_COL32(246, 226, 130, 255), Star, true},
++    {"runes", "Runes", nullptr, IM_COL32(92, 214, 196, 255), Up, true},
++    {"gems", "Blood gems", nullptr, IM_COL32(236, 92, 150, 255), Hexagon, true},
++    {"bloodstones", "Bloodstones", nullptr, IM_COL32(200, 96, 70, 255), Diamond, false},
++    {"insight", "Insight", nullptr, IM_COL32(189, 121, 234, 255), Diamond, true},
++    {"coldblood", "Coldblood", nullptr, IM_COL32(235, 193, 79, 255), Hexagon, true},
++    {"supplies", "Vials and bullets", nullptr, IM_COL32(230, 81, 76, 255), Dot, true},
++    {"consumables", "Consumables", nullptr, IM_COL32(140, 200, 110, 255), Dot, false},
++    {"ritual", "Ritual materials", nullptr, IM_COL32(160, 150, 235, 255), Plus, false},
++    {"notes", "Notes", nullptr, IM_COL32(232, 224, 200, 255), Page, false},
++    {"gates", "Gates and doors", "gate", 0, -1, true},
++    {"ladders", "Ladders", "ladder", 0, -1, true},
++};
++inline constexpr int kCount = int(std::size(kinds));
++inline constexpr int kOnWorld = 2;   // the first rows also work on the world map
++inline int row = 0;                  // the row the D-pad is on
++inline bool row_shown = false;       // once it has been used
++
++inline const Kind* Find(const std::string& key) {
++    for (const auto& k : kinds) if (key == k.key) return &k;
++    return nullptr;
++}
++inline bool On(const std::string& key) { const auto* k = Find(key); return k && k->on; }
++inline void Step(int by, bool world) {
++    const int rows = world ? kOnWorld : kCount;
++    if (!row_shown) { row_shown = true; row = std::min(row, rows - 1); return; } // the first press shows where it is
++    row = (std::min(row, rows - 1) + by + rows) % rows;
++}
++
++inline void Symbol(ImDrawList* draw, ImVec2 c, float r, ImU32 colour, int shape) {
++    if (!draw || r <= 0) return;
++    const auto at = [&](float x, float y) { return ImVec2(c.x + x * r, c.y + y * r); };
++    const ImU32 hole = IM_COL32(14, 15, 16, (colour >> IM_COL32_A_SHIFT) & 255);
++    switch (shape) {
++    case Dot: draw->AddCircleFilled(c, r, colour, 16); break;
++    case Diamond: draw->AddQuadFilled(at(0, -1.1f), at(1.1f, 0), at(0, 1.1f), at(-1.1f, 0), colour); break;
++    case Square: draw->AddRectFilled(at(-.9f, -.9f), at(.9f, .9f), colour, r * .3f); break;
++    case Hexagon: draw->AddCircleFilled(c, r * 1.1f, colour, 6); break;
++    case Up: draw->AddTriangleFilled(at(0, -1.15f), at(1.1f, .85f), at(-1.1f, .85f), colour); break;
++    case Down: draw->AddTriangleFilled(at(-1.1f, -.85f), at(1.1f, -.85f), at(0, 1.15f), colour); break;
++    case Cross:
++        draw->AddLine(at(-.9f, -.9f), at(.9f, .9f), colour, r * .6f);
++        draw->AddLine(at(.9f, -.9f), at(-.9f, .9f), colour, r * .6f);
++        break;
++    case Plus:
++        draw->AddRectFilled(at(-.36f, -1.1f), at(.36f, 1.1f), colour);
++        draw->AddRectFilled(at(-1.1f, -.36f), at(1.1f, .36f), colour);
++        break;
++    case Star:
++        for (int i = 0; i < 5; ++i) {
++            const float a = i * 1.2566371f - 1.5707963f;
++            const auto p = [&](float t, float d) { return at(std::cos(t) * d, std::sin(t) * d); };
++            draw->AddTriangleFilled(p(a, 1.3f), p(a + .6283185f, .62f), p(a - .6283185f, .62f), colour);
++        }
++        draw->AddCircleFilled(c, r * .64f, colour, 10);
++        break;
++    case Skull:
++        draw->AddCircleFilled(at(0, -.2f), r, colour, 18);
++        draw->AddRectFilled(at(-.55f, .3f), at(.55f, 1.15f), colour, r * .2f);
++        draw->AddCircleFilled(at(-.42f, -.1f), r * .27f, hole, 10);
++        draw->AddCircleFilled(at(.42f, -.1f), r * .27f, hole, 10);
++        break;
++    case Page:
++        draw->AddRectFilled(at(-.8f, -1.05f), at(.8f, 1.05f), colour, r * .1f);
++        for (float y : {-.5f, 0.f, .5f}) draw->AddLine(at(-.5f, y), at(.5f, y), hole, r * .16f);
++        break;
++    default: draw->AddCircleFilled(c, r, colour, 16);
++    }
++}
++}
 diff -ruN a/compact/map_vector.cpp b/compact/map_vector.cpp
---- a/compact/map_vector.cpp	2026-12-29 00:12:54.361895000 -0500
-+++ b/compact/map_vector.cpp	2026-12-29 00:12:54.462405300 -0500
+--- a/compact/map_vector.cpp	2026-12-29 00:32:19.354732900 -0500
++++ b/compact/map_vector.cpp	2026-12-29 00:32:19.458800200 -0500
 @@ -1,4 +1,5 @@
  // SPDX-License-Identifier: GPL-2.0-or-later
 +// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (turning view; coloured levels; loading jobs are never waited for at exit). See build/CHANGES.txt.
@@ -1044,8 +1223,8 @@ diff -ruN a/compact/map_vector.cpp b/compact/map_vector.cpp
  } // namespace
  void BbAtlasVectorReleaseGpu(){BbMapStatic::ReleaseGpu();}
 diff -ruN a/compact/vector.vert b/compact/vector.vert
---- a/compact/vector.vert	2026-12-29 00:12:54.357719700 -0500
-+++ b/compact/vector.vert	2026-12-29 00:12:54.462405300 -0500
+--- a/compact/vector.vert	2026-12-29 00:32:19.350728200 -0500
++++ b/compact/vector.vert	2026-12-29 00:32:19.459803600 -0500
 @@ -1,25 +1,23 @@
  #version 450
 +// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (the turn push constant, coloured levels). See build/CHANGES.txt.
@@ -1081,8 +1260,8 @@ diff -ruN a/compact/vector.vert b/compact/vector.vert
    outColour=vec4(p.paint.rgb,alpha*colour.a);outUV=vec2(0.5);
   } else if(p.data.w>0.5) {
 diff -ruN a/compact/vector_backend.cpp b/compact/vector_backend.cpp
---- a/compact/vector_backend.cpp	2026-12-29 00:12:54.360897100 -0500
-+++ b/compact/vector_backend.cpp	2026-12-29 00:12:54.463406900 -0500
+--- a/compact/vector_backend.cpp	2026-12-29 00:32:19.352731000 -0500
++++ b/compact/vector_backend.cpp	2026-12-29 00:32:19.456802500 -0500
 @@ -1,3 +1,4 @@
 +// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (room for the turn push constant). See build/CHANGES.txt.
  // dear imgui: Renderer Backend for Vulkan
@@ -1098,15 +1277,15 @@ diff -ruN a/compact/vector_backend.cpp b/compact/vector_backend.cpp
    if(vkCreatePipelineLayout(v->Device,&ci,v->Allocator,&atlas_layout)!=VK_SUCCESS)return false;
    VkShaderModuleCreateInfo si{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};si.codeSize=sizeof(atlas_vector_shader);si.pCode=atlas_vector_shader;VkShaderModule module;
 diff -ruN a/compact/vector_shader.h b/compact/vector_shader.h
---- a/compact/vector_shader.h	2026-12-29 00:12:54.356718200 -0500
-+++ b/compact/vector_shader.h	2026-12-29 00:12:54.460407300 -0500
+--- a/compact/vector_shader.h	2026-12-29 00:32:19.349728600 -0500
++++ b/compact/vector_shader.h	2026-12-29 00:32:19.457800100 -0500
 @@ -1 +1,2 @@
 -static const uint32_t atlas_vector_shader[] = {119734787,65536,851979,286,0,131089,1,393227,1,1280527431,1685353262,808793134,0,196622,0,1,720911,0,4,1852399981,0,11,40,45,46,135,280,196611,2,450,655364,1197427783,1279741775,1885560645,1953718128,1600482425,1701734764,1919509599,1769235301,25974,524292,1197427783,1279741775,1852399429,1685417059,1768185701,1952671090,6649449,262149,4,1852399981,0,327685,9,1785688688,1702126437,100,327685,11,1769172848,1852795252,0,327685,14,1936617283,1953390964,115,327686,14,0,2003134838,0,327686,14,1,1635017060,0,327686,14,2,1852399984,116,327686,14,3,1634886000,29549,196613,16,112,327685,40,1131705711,1970236527,114,262149,45,1433695599,86,327685,46,1769502049,1918986604,121,262149,55,1819438967,100,262149,66,1634693730,100,262149,90,1701734758,0,262149,100,1767993959,110,327685,133,1953720676,1701015137,0,262149,135,1869377379,29301,262149,166,1752198241,97,196613,208,116,262149,233,1684105331,101,393221,278,1348430951,1700164197,2019914866,0,393222,278,0,1348430951,1953067887,7237481,458758,278,1,1348430951,1953393007,1702521171,0,458758,278,2,1130327143,1148217708,1635021673,6644590,458758,278,3,1130327143,1147956341,1635021673,6644590,196613,280,0,262215,11,30,0,196679,14,2,327752,14,0,35,0,327752,14,1,35,16,327752,14,2,35,32,327752,14,3,35,48,262215,40,30,0,262215,45,30,1,262215,46,30,1,262215,135,30,2,196679,278,2,327752,278,0,11,0,327752,278,1,11,1,327752,278,2,11,3,327752,278,3,11,4,131091,2,196641,3,2,196630,6,32,262167,7,6,2,262176,8,7,7,262176,10,1,7,262203,10,11,1,262167,13,6,4,393246,14,13,13,13,13,262176,15,9,14,262203,15,16,9,262165,17,32,1,262187,17,18,0,262176,19,9,13,262187,17,28,1,262165,29,32,0,262187,29,30,3,262176,31,9,6,262187,6,34,1080033280,131092,35,262176,39,3,13,262203,39,40,3,262187,17,41,2,262176,44,3,7,262203,44,45,3,262203,10,46,1,262187,6,51,1075838976,262187,29,56,0,262176,57,1,6,262187,29,60,1,262176,65,7,6,262187,6,69,1050589266,262187,6,73,1043878380,262187,6,80,1049918177,262187,6,84,1040522936,262187,6,92,1095751225,262187,6,93,1117550412,327724,7,94,92,93,262187,6,97,1193995916,262187,6,101,1063675494,262187,6,102,1033476506,262187,6,106,1020054733,262167,110,6,3,262187,6,123,1024416809,262187,6,129,1069547520,262176,134,1,13,262203,134,135,1,262187,6,138,1056964608,262187,17,143,3,262187,29,144,2,262187,6,150,0,327724,7,201,138,138,262187,6,220,1008981770,262187,6,228,1065353216,262187,6,231,1060655596,262187,6,234,1122762752,262187,6,235,1123024896,262187,6,243,1082130432,262187,6,244,1073741824,393260,110,245,243,244,150,262187,6,247,1132396544,327724,7,271,150,150,327724,7,272,228,228,262172,277,6,60,393246,278,13,6,277,277,262176,279,3,278,262203,279,280,3,327734,2,4,0,3,131320,5,262203,8,9,7,262203,8,55,7,262203,65,66,7,262203,65,90,7,262203,65,100,7,262203,65,133,7,262203,65,140,7,262203,65,166,7,262203,65,172,7,262203,65,181,7,262203,65,208,7,262203,65,212,7,262203,65,233,7,262205,7,12,11,327745,19,20,16,18,262205,13,21,20,458831,7,22,21,21,0,1,327813,7,23,12,22,327745,19,24,16,18,262205,13,25,24,458831,7,26,25,25,2,3,327809,7,27,23,26,196670,9,27,393281,31,32,16,28,30,262205,6,33,32,327866,35,36,33,34,196855,38,0,262394,36,37,48,131320,37,327745,19,42,16,41,262205,13,43,42,196670,40,43,262205,7,47,46,196670,45,47,131321,38,131320,48,393281,31,49,16,28,30,262205,6,50,49,327866,35,52,50,51,196855,54,0,262394,52,53,126,131320,53,327745,57,58,11,56,262205,6,59,58,327745,57,61,11,60,262205,6,62,61,262271,6,63,62,327760,7,64,59,63,196670,55,64,327745,65,67,55,56,262205,6,68,67,327813,6,70,68,69,327745,65,71,55,60,262205,6,72,71,327813,6,74,72,73,393228,6,75,1,13,74,327809,6,76,70,75,393228,6,77,1,13,76,327745,65,78,55,60,262205,6,79,78,327813,6,81,79,80,327745,65,82,55,56,262205,6,83,82,327813,6,85,83,84,393228,6,86,1,13,85,327809,6,87,81,86,393228,6,88,1,13,87,327813,6,89,77,88,196670,66,89,262205,7,91,55,327828,6,95,91,94,393228,6,96,1,13,95,327813,6,98,96,97,393228,6,99,1,10,98,196670,90,99,262205,6,103,66,327813,6,104,102,103,327809,6,105,101,104,262205,6,107,90,327813,6,108,106,107,327809,6,109,105,108,196670,100,109,327745,19,111,16,41,262205,13,112,111,524367,110,113,112,112,0,1,2,262205,6,114,100,327822,110,115,113,114,393281,31,116,16,41,30,262205,6,117,116,327761,6,118,115,0,327761,6,119,115,1,327761,6,120,115,2,458832,13,121,118,119,120,117,196670,40,121,262205,7,122,55,327822,7,124,122,123,393228,7,125,1,10,124,196670,45,125,131321,54,131320,126,393281,31,127,16,28,30,262205,6,128,127,327866,35,130,128,129,196855,132,0,262394,130,131,202,131320,131,327745,57,136,135,30,262205,6,137,136,327864,35,139,137,138,196855,142,0,262394,139,141,149,131320,141,393281,31,145,16,143,144,262205,6,146,145,327813,6,147,146,138,327809,6,148,147,138,196670,140,148,131321,142,131320,149,393281,31,151,16,143,144,262205,6,152,151,327813,6,153,152,138,327811,6,154,153,138,458764,6,155,1,40,150,154,196670,140,155,131321,142,131320,142,262205,6,156,140,196670,133,156,262205,7,157,46,327745,19,158,16,143,262205,13,159,158,458831,7,160,159,159,0,1,327813,7,161,157,160,262205,6,162,133,327822,7,163,161,162,262205,7,164,9,327809,7,165,164,163,196670,9,165,393281,31,167,16,41,30,262205,6,168,167,393281,31,169,16,143,30,262205,6,170,169,327866,35,171,170,129,196855,174,0,262394,171,173,177,131320,173,327745,57,175,135,60,262205,6,176,175,196670,172,176,131321,174,131320,177,393281,31,178,16,143,30,262205,6,179,178,327866,35,180,179,138,196855,183,0,262394,180,182,186,131320,182,327745,57,184,135,56,262205,6,185,184,196670,181,185,131321,183,131320,186,196670,181,150,131321,183,131320,183,262205,6,187,181,196670,172,187,131321,174,131320,174,262205,6,188,172,327809,6,189,168,188,196670,166,189,327745,19,190,16,41,262205,13,191,190,524367,110,192,191,191,0,1,2,262205,6,193,166,327745,57,194,135,30,262205,6,195,194,327813,6,196,193,195,327761,6,197,192,0,327761,6,198,192,1,327761,6,199,192,2,458832,13,200,197,198,199,196,196670,40,200,196670,45,201,131321,132,131320,202,393281,31,203,16,28,30,262205,6,204,203,327866,35,205,204,138,196855,207,0,262394,205,206,274,131320,206,393281,31,209,16,41,30,262205,6,210,209,327866,35,211,210,138,196855,214,0,262394,211,213,230,131320,213,327745,57,215,46,56,262205,6,216,215,393281,31,217,16,41,56,262205,6,218,217,327811,6,219,216,218,393281,31,221,16,41,60,262205,6,222,221,393281,31,223,16,41,56,262205,6,224,223,327811,6,225,222,224,458764,6,226,1,40,220,225,327816,6,227,219,226,524300,6,229,1,43,227,150,228,196670,212,229,131321,214,131320,230,196670,212,231,131321,214,131320,214,262205,6,232,212,196670,208,232,262205,6,236,208,327813,6,237,235,236,262254,17,238,237,262255,6,239,238,327809,6,240,234,239,196670,233,240,262205,6,241,233,393296,110,242,241,241,241,327809,110,246,242,245,393296,110,248,247,247,247,327816,110,249,246,248,393281,31,250,16,41,144,262205,6,251,250,327761,6,252,249,0,327761,6,253,249,1,327761,6,254,249,2,458832,13,255,252,253,254,251,196670,40,255,327745,57,256,11,56,262205,6,257,256,327745,57,258,11,60,262205,6,259,258,262271,6,260,259,327760,7,261,257,260,327745,19,262,16,28,262205,13,263,262,458831,7,264,263,263,0,1,327811,7,265,261,264,393281,31,266,16,28,144,262205,6,267,266,327760,7,268,267,267,327816,7,269,265,268,327809,7,270,201,269,524300,7,273,1,43,270,271,272,196670,45,273,131321,207,131320,274,327745,19,275,16,41,262205,13,276,275,196670,40,276,196670,45,201,131321,207,131320,207,131321,132,131320,132,131321,54,131320,54,131321,38,131320,38,262205,7,281,9,327761,6,282,281,0,327761,6,283,281,1,458832,13,284,282,283,150,228,327745,39,285,280,18,196670,285,284,65789,65592};
 +// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (matches the changed vector.vert, edited by hand). See build/CHANGES.txt.
 +static const uint32_t atlas_vector_shader[] = {119734787,65536,851979,322,0,131089,1,393227,1,1280527431,1685353262,808793134,0,196622,0,1,720911,0,4,1852399981,0,11,40,45,46,135,280,196611,2,450,655364,1197427783,1279741775,1885560645,1953718128,1600482425,1701734764,1919509599,1769235301,25974,524292,1197427783,1279741775,1852399429,1685417059,1768185701,1952671090,6649449,262149,4,1852399981,0,327685,9,1785688688,1702126437,100,327685,11,1769172848,1852795252,0,327685,14,1936617283,1953390964,115,327686,14,0,2003134838,0,327686,14,1,1635017060,0,327686,14,2,1852399984,116,327686,14,3,1634886000,29549,196613,16,112,327685,40,1131705711,1970236527,114,262149,45,1433695599,86,327685,46,1769502049,1918986604,121,327685,133,1953720676,1701015137,0,262149,135,1869377379,29301,262149,166,1752198241,97,196613,208,116,262149,233,1684105331,101,393221,278,1348430951,1700164197,2019914866,0,393222,278,0,1348430951,1953067887,7237481,458758,278,1,1348430951,1953393007,1702521171,0,458758,278,2,1130327143,1148217708,1635021673,6644590,458758,278,3,1130327143,1147956341,1635021673,6644590,196613,280,0,262215,11,30,0,196679,14,2,327752,14,0,35,0,327752,14,1,35,16,327752,14,2,35,32,327752,14,3,35,48,327752,14,4,35,64,262215,40,30,0,262215,45,30,1,262215,46,30,1,262215,135,30,2,196679,278,2,327752,278,0,11,0,327752,278,1,11,1,327752,278,2,11,3,327752,278,3,11,4,131091,2,196641,3,2,196630,6,32,262167,7,6,2,262176,8,7,7,262176,10,1,7,262203,10,11,1,262167,13,6,4,458782,14,13,13,13,13,13,262176,15,9,14,262203,15,16,9,262165,17,32,1,262187,17,18,0,262176,19,9,13,262187,17,28,1,262165,29,32,0,262187,29,30,3,262176,31,9,6,262187,6,34,1080033280,131092,35,262176,39,3,13,262203,39,40,3,262187,17,41,2,262176,44,3,7,262203,44,45,3,262203,10,46,1,262187,6,51,1075838976,262187,29,56,0,262176,57,1,6,262187,29,60,1,262176,65,7,6,262187,6,69,1050589266,262187,6,73,1043878380,262187,6,80,1049918177,262187,6,84,1040522936,262187,6,92,1095751225,262187,6,93,1117550412,327724,7,94,92,93,262187,6,97,1193995916,262187,6,101,1063675494,262187,6,102,1033476506,262187,6,106,1020054733,262167,110,6,3,262187,6,123,1024416809,262187,6,129,1069547520,262176,134,1,13,262203,134,135,1,262187,6,138,1056964608,262187,17,143,3,262187,17,286,4,262187,29,144,2,262187,6,150,0,327724,7,201,138,138,262187,6,220,1008981770,262187,6,228,1065353216,262187,6,231,1060655596,262187,6,234,1122762752,262187,6,235,1123024896,262187,6,243,1082130432,262187,6,244,1073741824,393260,110,245,243,244,150,262187,6,247,1132396544,327724,7,271,150,150,327724,7,272,228,228,262172,277,6,60,393246,278,13,6,277,277,262176,279,3,278,262203,279,280,3,327734,2,4,0,3,131320,5,262203,8,9,7,262203,65,133,7,262203,65,140,7,262203,65,166,7,262203,65,172,7,262203,65,181,7,262203,65,208,7,262203,65,212,7,262203,65,233,7,262205,7,12,11,327745,19,287,16,286,262205,13,288,287,458831,7,289,288,288,0,1,327828,6,290,12,289,458831,7,291,288,288,2,3,327828,6,292,12,291,327760,7,293,290,292,327745,19,20,16,18,262205,13,21,20,458831,7,22,21,21,0,1,327813,7,23,293,22,327745,19,24,16,18,262205,13,25,24,458831,7,26,25,25,2,3,327809,7,27,23,26,196670,9,27,393281,31,32,16,28,30,262205,6,33,32,327866,35,36,33,34,196855,38,0,262394,36,37,48,131320,37,327745,19,42,16,41,262205,13,43,42,196670,40,43,262205,7,47,46,196670,45,47,131321,38,131320,48,393281,31,49,16,28,30,262205,6,50,49,327866,35,52,50,51,196855,54,0,262394,52,53,126,131320,53,327745,57,297,135,30,262205,6,298,297,327864,35,299,298,220,393281,31,300,16,143,144,262205,6,301,300,327813,6,302,301,138,327809,6,303,302,138,327811,6,304,302,138,458764,6,305,1,40,150,304,393385,6,306,299,303,305,262205,7,307,46,327828,6,308,307,289,327828,6,309,307,291,327760,7,310,308,309,327745,19,311,16,143,262205,13,312,311,458831,7,313,312,312,0,1,327813,7,314,310,313,327822,7,315,314,306,262205,7,316,9,327809,7,317,316,315,196670,9,317,262205,13,318,135,327745,19,319,16,41,262205,13,320,319,327813,13,321,318,320,196670,40,321,196670,45,201,131321,54,131320,126,393281,31,127,16,28,30,262205,6,128,127,327866,35,130,128,129,196855,132,0,262394,130,131,202,131320,131,327745,57,136,135,30,262205,6,137,136,327864,35,139,137,138,196855,142,0,262394,139,141,149,131320,141,393281,31,145,16,143,144,262205,6,146,145,327813,6,147,146,138,327809,6,148,147,138,196670,140,148,131321,142,131320,149,393281,31,151,16,143,144,262205,6,152,151,327813,6,153,152,138,327811,6,154,153,138,458764,6,155,1,40,150,154,196670,140,155,131321,142,131320,142,262205,6,156,140,196670,133,156,262205,7,157,46,327828,6,294,157,289,327828,6,295,157,291,327760,7,296,294,295,327745,19,158,16,143,262205,13,159,158,458831,7,160,159,159,0,1,327813,7,161,296,160,262205,6,162,133,327822,7,163,161,162,262205,7,164,9,327809,7,165,164,163,196670,9,165,393281,31,167,16,41,30,262205,6,168,167,393281,31,169,16,143,30,262205,6,170,169,327866,35,171,170,129,196855,174,0,262394,171,173,177,131320,173,327745,57,175,135,60,262205,6,176,175,196670,172,176,131321,174,131320,177,393281,31,178,16,143,30,262205,6,179,178,327866,35,180,179,138,196855,183,0,262394,180,182,186,131320,182,327745,57,184,135,56,262205,6,185,184,196670,181,185,131321,183,131320,186,196670,181,150,131321,183,131320,183,262205,6,187,181,196670,172,187,131321,174,131320,174,262205,6,188,172,327809,6,189,168,188,196670,166,189,327745,19,190,16,41,262205,13,191,190,524367,110,192,191,191,0,1,2,262205,6,193,166,327745,57,194,135,30,262205,6,195,194,327813,6,196,193,195,327761,6,197,192,0,327761,6,198,192,1,327761,6,199,192,2,458832,13,200,197,198,199,196,196670,40,200,196670,45,201,131321,132,131320,202,393281,31,203,16,28,30,262205,6,204,203,327866,35,205,204,138,196855,207,0,262394,205,206,274,131320,206,393281,31,209,16,41,30,262205,6,210,209,327866,35,211,210,138,196855,214,0,262394,211,213,230,131320,213,327745,57,215,46,56,262205,6,216,215,393281,31,217,16,41,56,262205,6,218,217,327811,6,219,216,218,393281,31,221,16,41,60,262205,6,222,221,393281,31,223,16,41,56,262205,6,224,223,327811,6,225,222,224,458764,6,226,1,40,220,225,327816,6,227,219,226,524300,6,229,1,43,227,150,228,196670,212,229,131321,214,131320,230,196670,212,231,131321,214,131320,214,262205,6,232,212,196670,208,232,262205,6,236,208,327813,6,237,235,236,262254,17,238,237,262255,6,239,238,327809,6,240,234,239,196670,233,240,262205,6,241,233,393296,110,242,241,241,241,327809,110,246,242,245,393296,110,248,247,247,247,327816,110,249,246,248,393281,31,250,16,41,144,262205,6,251,250,327761,6,252,249,0,327761,6,253,249,1,327761,6,254,249,2,458832,13,255,252,253,254,251,196670,40,255,327745,57,256,11,56,262205,6,257,256,327745,57,258,11,60,262205,6,259,258,262271,6,260,259,327760,7,261,257,260,327745,19,262,16,28,262205,13,263,262,458831,7,264,263,263,0,1,327811,7,265,261,264,393281,31,266,16,28,144,262205,6,267,266,327760,7,268,267,267,327816,7,269,265,268,327809,7,270,201,269,524300,7,273,1,43,270,271,272,196670,45,273,131321,207,131320,274,327745,19,275,16,41,262205,13,276,275,196670,40,276,196670,45,201,131321,207,131320,207,131321,132,131320,132,131321,54,131320,54,131321,38,131320,38,262205,7,281,9,327761,6,282,281,0,327761,6,283,281,1,458832,13,284,282,283,150,228,327745,39,285,280,18,196670,285,284,65789,65592};
 diff -ruN a/compact/world_map.h b/compact/world_map.h
 --- a/compact/world_map.h	1969-12-31 19:00:00.000000000 -0500
-+++ b/compact/world_map.h	2026-12-29 00:12:54.460407300 -0500
++++ b/compact/world_map.h	2026-12-29 00:32:19.457800100 -0500
 @@ -0,0 +1,113 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +// Hunter's Atlas for Lantern Engine: the world map. Where every place lies, which of them the hunter has unlocked, and the passages
@@ -1222,8 +1401,8 @@ diff -ruN a/compact/world_map.h b/compact/world_map.h
 +}
 +} // namespace BbWorld
 diff -ruN a/native/gpu/shim/bbport_map.h b/native/gpu/shim/bbport_map.h
---- a/native/gpu/shim/bbport_map.h	2026-12-29 00:12:54.385926000 -0500
-+++ b/native/gpu/shim/bbport_map.h	2026-12-29 00:12:54.539545300 -0500
+--- a/native/gpu/shim/bbport_map.h	2026-12-29 00:32:19.380154500 -0500
++++ b/native/gpu/shim/bbport_map.h	2026-12-29 00:32:19.552037900 -0500
 @@ -1,4 +1,5 @@
  // SPDX-License-Identifier: GPL-2.0-or-later
 +// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (triggers). See build/CHANGES.txt.
@@ -1239,8 +1418,8 @@ diff -ruN a/native/gpu/shim/bbport_map.h b/native/gpu/shim/bbport_map.h
  void Tick();
  bool HandleEvent(const SDL_Event& event);
 diff -ruN a/native/gpu/shim/bbport_map_art.cpp b/native/gpu/shim/bbport_map_art.cpp
---- a/native/gpu/shim/bbport_map_art.cpp	2026-12-29 00:12:54.378410900 -0500
-+++ b/native/gpu/shim/bbport_map_art.cpp	2026-12-29 00:12:54.540545700 -0500
+--- a/native/gpu/shim/bbport_map_art.cpp	2026-12-29 00:32:19.370959700 -0500
++++ b/native/gpu/shim/bbport_map_art.cpp	2026-12-29 00:32:19.547007600 -0500
 @@ -1,4 +1,5 @@
  // SPDX-License-Identifier: GPL-2.0-or-later
 +// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (lamp marks, world map). See build/CHANGES.txt.
@@ -1360,8 +1539,8 @@ diff -ruN a/native/gpu/shim/bbport_map_art.cpp b/native/gpu/shim/bbport_map_art.
  
  void DrawFloorTriangle(ImDrawList* draw, const ImVec2 screen[3],
 diff -ruN a/native/gpu/shim/bbport_map_art.h b/native/gpu/shim/bbport_map_art.h
---- a/native/gpu/shim/bbport_map_art.h	2026-12-29 00:12:54.384925600 -0500
-+++ b/native/gpu/shim/bbport_map_art.h	2026-12-29 00:12:54.540545700 -0500
+--- a/native/gpu/shim/bbport_map_art.h	2026-12-29 00:32:19.379155700 -0500
++++ b/native/gpu/shim/bbport_map_art.h	2026-12-29 00:32:19.547007600 -0500
 @@ -1,4 +1,5 @@
  // SPDX-License-Identifier: GPL-2.0-or-later
 +// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (lamp marks, world map). See build/CHANGES.txt.
@@ -1382,9 +1561,67 @@ diff -ruN a/native/gpu/shim/bbport_map_art.h b/native/gpu/shim/bbport_map_art.h
 +bool WorldFloor(float u, float v);   // something is drawn at this spot of the sheet
 +
  } // namespace BbMapArt
+diff -ruN a/native/gpu/shim/bbport_map_features.cpp b/native/gpu/shim/bbport_map_features.cpp
+--- a/native/gpu/shim/bbport_map_features.cpp	2026-12-29 00:32:19.373006700 -0500
++++ b/native/gpu/shim/bbport_map_features.cpp	2026-12-29 00:32:19.544491300 -0500
+@@ -1,5 +1,7 @@
+ // SPDX-License-Identifier: GPL-2.0-or-later
++// Changed 2026-12-29 for Hunter's Atlas for Lantern Engine (the filter list, bosses, people, enemies and notes). See build/CHANGES.txt.
+ #include "bbport_map_features.h"
++#include "map_filter.h"
+ #include <SDL3/SDL.h>
+ #include <cstdlib>
+ #include <cmath>
+@@ -108,7 +110,7 @@
+ std::vector<int> Available(){std::vector<int> result;for(size_t i=0;i<destinations.size();++i)if(destinations[i].available)result.push_back(int(i));return result;}
+ bool TravelEnabled(){return travel;}
+ bool ItemsEnabled(){return items;}
+-bool ItemCategoryEnabled(const char* category){return items&&(","+categories+",").find(","+std::string(category)+",")!=std::string::npos;}
++bool ItemCategoryEnabled(const char* category){return items&&BbFilter::On(category);}
+ bool FogEnabled(){return fog;}
+ const std::string& Error(){return error;}
+ bool Revealed(const std::string& area,float x,float y,float z) {
+@@ -158,4 +160,20 @@
+     }
+     return result;
+ }
++std::vector<Spot> Spots(const std::string& area) {
++    std::vector<Spot> result;if(!items||!valid)return result;
++    auto a=areas.find(area);if(a==areas.end())return result;
++    for(const auto& spot:a->value("spots",Json::array())) {
++        Spot out;out.kind=spot.at("kind");if(!BbFilter::On(out.kind))continue;
++        const auto& p=spot.at("pos");if(p.size()!=3||!Revealed(area,p[0],p[1],p[2]))continue;
++        out.x=p[0];out.y=p[1];out.z=p[2];out.label=spot.at("name");
++        if(const unsigned id=spot.value("flag",0u))out.done=flag(id)==1;
++        if(out.done&&spot.value("when",std::string())=="gone")continue;
++        if(out.kind=="bosses"&&out.done)out.label+="\nDefeated";
++        if(spot.contains("drops"))for(const auto& drop:spot["drops"])out.label+="\nCarries: "+drop.get<std::string>();
++        if(out.kind=="people"&&area!="m21_00_00_00")out.label+="\nMay not be here yet, or no longer.";
++        result.push_back(std::move(out));
++    }
++    return result;
++}
+ }
+diff -ruN a/native/gpu/shim/bbport_map_features.h b/native/gpu/shim/bbport_map_features.h
+--- a/native/gpu/shim/bbport_map_features.h	2026-12-29 00:32:19.376007200 -0500
++++ b/native/gpu/shim/bbport_map_features.h	2026-12-29 00:32:19.548007400 -0500
+@@ -1,4 +1,5 @@
+ // SPDX-License-Identifier: GPL-2.0-or-later
++// Changed 2026-12-29 for Hunter's Atlas for Lantern Engine (the filter list, bosses, people, enemies and notes). See build/CHANGES.txt.
+ #pragma once
+ #include "../../src/runtime_atlas_state.h"
+ #include <nlohmann/json.hpp>
+@@ -32,4 +33,7 @@
+ std::vector<bool> StaticRegionVisibility(const std::string& area);
+ bool NpcVisible(const std::string& area,int entity);
+ std::vector<Pickup> Pickups(const std::string& area);
++// Bosses, people, hunters, enemies with something to take, and notes.
++struct Spot {float x=0,y=0,z=0;std::string kind,label;bool done=false;};
++std::vector<Spot> Spots(const std::string& area);
+ }
 diff -ruN a/native/gpu/shim/bbport_map_static.h b/native/gpu/shim/bbport_map_static.h
---- a/native/gpu/shim/bbport_map_static.h	2026-12-29 00:12:54.381925800 -0500
-+++ b/native/gpu/shim/bbport_map_static.h	2026-12-29 00:12:54.544545100 -0500
+--- a/native/gpu/shim/bbport_map_static.h	2026-12-29 00:32:19.375007400 -0500
++++ b/native/gpu/shim/bbport_map_static.h	2026-12-29 00:32:19.549007100 -0500
 @@ -1,4 +1,5 @@
  // SPDX-License-Identifier: GPL-2.0-or-later
 +// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (turning view). See build/CHANGES.txt.

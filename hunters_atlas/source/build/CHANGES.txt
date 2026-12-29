@@ -1,7 +1,7 @@
 Hunter's Atlas for Lantern Engine, 2026-12-28. GPL-2.0-or-later. Written with an AI (Claude, by Anthropic).
 
 compact, atlas2 and native are MikeTat1988's files from https://github.com/MikeTat1988/HuntersAtlas (folder "source", taken in December 2026).
-Eleven of them were changed, and each says so at its top; compact\world_map.h is new. turning-view.patch holds every change: "patch -R -p1" in the
+Thirteen of them were changed, and each says so at its top; compact\world_map.h and compact\map_filter.h are new. turning-view.patch holds every change: "patch -R -p1" in the
 source folder gives his files back. The folder lantern is new; build holds what is needed to build it.
 
 Changes to the map
@@ -20,8 +20,10 @@ Changes to the map
   no longer used on the floors, so forest-atlas.bbra and urban-atlas.bbra are not included.
 - Moving the map with the right stick: about three times as fast at 1440p, and the same share of the screen at every size. A slight push is still slow.
 - Zoom: one smooth movement instead of steps. LT and RT zoom faster the further they are pulled; - and + can be held. Recenter glides back to the hunter.
+- Filter list: the key beside the map became a list with a box for each kind of thing (compact\map_filter.h, illustrated_legend.h, bbport_map.cpp,
+  bbport_map_features.cpp). D-pad up and down or the arrow keys move in it, A or Enter ticks, and the choice is kept in config\settings.ini.
 - World map: zoomed out far enough, the area turns into its place on a map of the whole world (compact\world_map.h, bbport_map.cpp, bbport_map_art.cpp).
-  It shows the places with a lamp the hunter has lit, and the place the hunter is in; the others are blurred dark shapes without names (art\world-dark.bbra). Zooming in on an unlocked place opens it. Where a passage leads to a place
+  It shows the places with a lamp the hunter has lit, and the place the hunter is in; the others are blurred dark blots without names (art\world-dark.bbra). Zooming in on an unlocked place opens it. Where a passage leads to a place
   that does not touch, a red arrow shows the way, with "To:" and the name if it is far off, once both places are shown. The turning view turns north up there.
   Every place has a turn of its own (world.json), so that Yharnam's streets run straight and Yahar'gul is at the top. North is the top of that map, and an
   area lies the same way when it is opened. Which place lies where follows the map by Filipe Ramos.
@@ -50,6 +52,9 @@ Changes to the map files (maps-baked, from Hunters-Atlas-3.1-Lantern.zip)
   same navigation.a3z. All places of Yharnam lie where the game has them; places apart from it were put beside the passage that leads there. Where the
   passages start and end was read from the game's own event files. The idea of the arrows and the two lamps is from the map by Filipe Ramos.
 - art\icons.bbra has two more pictures, the lit lamp and the boss lamp: the lantern of that sheet, tinted purple and red, with a glow. Which lamps are boss lamps is listed in world.json.
+- maps\features.json now has every item that lies in the 16 areas, not only vials, Insight, equipment and Coldblood, and also bosses, people, hostile hunters,
+  enemies that carry something once, and notes. Positions, names, amounts and the flags that say what was taken or defeated were read from the game's own files
+  (.msb, .emevd, gameparam, item and menu texts). Things that swap in New Game+ or appear later in the story are shown by the game's own flags.
 - The other files in maps are unchanged, and so are the other pictures left in art. art\native-font.ttf is not included: the font is read from your copy of the game.
 
 New in the folder lantern

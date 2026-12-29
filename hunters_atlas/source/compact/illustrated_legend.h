@@ -4,6 +4,7 @@
 
 #include "bbport_atlas_style.h"
 #include "bbport_map_art.h"
+#include "map_filter.h"
 #include "world_map.h"
 #include "imgui.h"
 #include <algorithm>
@@ -20,37 +21,16 @@ inline void StepPassageView(int step) {
     if (count > 2) BbMapStatic::ChooseLevel((BbMapStatic::ChosenLevel() + step + count) % count);
 }
 
-inline void IllustratedPickupSymbol(ImDrawList* draw, ImVec2 center, float radius,
-                              ImU32 color, int shape) {
-    if (!draw || radius <= 0.0f) return;
-    if (shape == 0) {
-        draw->AddCircleFilled(center, radius, color, 16);
-    } else if (shape == 1) {
-        const ImVec2 diamond[] = {{center.x, center.y - radius},
-                                  {center.x + radius, center.y},
-                                  {center.x, center.y + radius},
-                                  {center.x - radius, center.y}};
-        draw->AddConvexPolyFilled(diamond, 4, color);
-    } else if (shape == 2) {
-        draw->AddRectFilled({center.x - radius, center.y - radius},
-                            {center.x + radius, center.y + radius}, color,
-                            radius * .35f);
-    } else {
-        const ImVec2 hex[] = {{center.x - radius, center.y},
-                              {center.x - radius * .5f, center.y - radius},
-                              {center.x + radius * .5f, center.y - radius},
-                              {center.x + radius, center.y},
-                              {center.x + radius * .5f, center.y + radius},
-                              {center.x - radius * .5f, center.y + radius}};
-        draw->AddConvexPolyFilled(hex, 6, color);
-    }
+inline void IllustratedPickupSymbol(ImDrawList* draw, ImVec2 center, float radius, ImU32 color, int shape) {
+    BbFilter::Symbol(draw, center, radius, color, shape);
 }
 
-// The key beside the map, without a frame. near_part: 1 beside an area, 0 beside the world map, which only has lamps.
-inline void IllustratedLegend(ImDrawList* draw, ImFont* font,
+// The list beside the map: what it shows, each with a box to tick, and the levels. near_part: 1 beside an area,
+// 0 beside the world map, which only has lamps. True when a box was clicked.
+inline bool IllustratedLegend(ImDrawList* draw, ImFont* font,
                         const BbAtlasStyle::Layout& layout, float scale,
                         bool controller, float near_part = 1.0f) {
-    if (!draw) return;
+    if (!draw) return false;
     if (!font) font = ImGui::GetFont();
     if (scale <= 0.0f) scale = layout.scale;
 
@@ -77,60 +57,59 @@ inline void IllustratedLegend(ImDrawList* draw, ImFont* font,
         BbWorld::Text(draw, font, size * scale, point(x, y), color, value, 1.0f, scale);
     };
 
-    constexpr float icon_x = panel_x + 26, text_x = panel_x + 48;
-    BbMapArt::DrawIcon(draw, "lamp-lit", point(icon_x, 146), 42.0f * scale);
-    text("Lamp", text_x, 137, 15.5f, white);
-    BbMapArt::DrawIcon(draw, "lamp-boss", point(icon_x, 187), 42.0f * scale);
-    text("Boss Lamp", text_x, 178, 15.5f, white);
-    if (near_part <= 0.0f) return;
-
-    struct NavEntry {
-        const char* icon;
-        const char* label;
-    };
-    constexpr NavEntry navigation[] = {
-        {"ladder", "Ladder"},
-        {"gate", "Gate / door"},
-        {"talk", "NPC"},
-    };
-    for (int i = 0; i < 3; ++i) {
-        const float y = 233.0f + i * 32.0f;
-        BbMapArt::DrawIcon(draw, navigation[i].icon, point(icon_x, y), 25.0f * scale,
-                           0.0f, faded(IM_COL32(226, 216, 192, 255)));
-        text(navigation[i].label, text_x, y - 8, 13.5f, paper);
+    constexpr float first_y = 128, row_h = 18.4f, box_x = panel_x + 2, icon_x = panel_x + 29, text_x = panel_x + 44;
+    const ImGuiIO& io = ImGui::GetIO();
+    bool changed = false;
+    const int rows = near_part > .5f ? BbFilter::kCount : BbFilter::kOnWorld;
+    for (int i = 0; i < BbFilter::kCount; ++i) {
+        const bool world_too = i < BbFilter::kOnWorld;
+        if (!world_too && near_part <= 0.0f) break;
+        auto& kind = BbFilter::kinds[i];
+        const float y = first_y + i * row_h;
+        const auto tone = [&](ImU32 c) { return BbWorld::Fade(world_too ? c : faded(c), kind.on ? 1.0f : .5f); };
+        const auto bounds = rect(panel_x - 4, y - row_h * .5f, panel_w + 8, row_h);
+        const bool over = i < rows && io.MousePos.x >= bounds.first.x && io.MousePos.x < bounds.second.x &&
+                          io.MousePos.y >= bounds.first.y && io.MousePos.y < bounds.second.y;
+        const bool here = i < rows && BbFilter::row_shown && i == BbFilter::row;
+        if (over || here)
+            draw->AddRectFilled(bounds.first, bounds.second, here ? IM_COL32(105, 83, 47, 170) : IM_COL32(58, 53, 43, 150), 2 * scale);
+        if (here) draw->AddRect(bounds.first, bounds.second, IM_COL32(236, 208, 146, 230), 2 * scale, 0, 1.1f * scale);
+        const auto box = rect(box_x, y - 5.5f, 11, 11);
+        const ImU32 edge = world_too ? IM_COL32(186, 170, 130, 255) : faded(IM_COL32(186, 170, 130, 255));
+        draw->AddRectFilled(box.first, box.second, world_too ? IM_COL32(16, 17, 17, 220) : faded(IM_COL32(16, 17, 17, 220)), 1.5f * scale);
+        draw->AddRect(box.first, box.second, edge, 1.5f * scale, 0, 1.0f * scale);
+        if (kind.on) {
+            const ImU32 tick = world_too ? IM_COL32(244, 222, 160, 255) : faded(IM_COL32(244, 222, 160, 255));
+            const ImVec2 mark[] = {point(box_x + 2.4f, y + .2f), point(box_x + 4.7f, y + 2.7f), point(box_x + 8.9f, y - 2.8f)};
+            draw->AddPolyline(mark, 3, tick, 0, 1.8f * scale);
+        }
+        if (kind.icon) {
+            BbMapArt::DrawIcon(draw, kind.icon, point(icon_x, y), (world_too ? 25.0f : 19.0f) * scale, 0.0f,
+                               tone(world_too ? IM_COL32_WHITE : IM_COL32(226, 216, 192, 255)));
+        } else {
+            BbFilter::Symbol(draw, point(icon_x, y), 5.0f * scale, tone(kind.colour), kind.shape);
+        }
+        text(kind.label, text_x, y - 7.5f, 12.8f, tone(white));
+        if (over) {
+            ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+            if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) { kind.on = !kind.on; changed = true; }
+        }
     }
-    struct Pickup {
-        const char* label;
-        ImU32 color;
-        int shape;
-    };
-    constexpr Pickup pickups[] = {
-        {"Blood vials", IM_COL32(230, 81, 76, 255), 0},
-        {"Insight", IM_COL32(189, 121, 234, 255), 1},
-        {"Equipment", IM_COL32(93, 172, 242, 255), 2},
-        {"Coldblood", IM_COL32(235, 193, 79, 255), 3},
-    };
-    for (int i = 0; i < 4; ++i) {
-        const float y = 340.0f + i * 28.0f;
-        draw->AddCircleFilled(point(icon_x, y), 7.0f * scale, faded(IM_COL32(12, 13, 14, 190)), 20);
-        IllustratedPickupSymbol(draw, point(icon_x, y), 4.8f * scale, faded(pickups[i].color), pickups[i].shape);
-        text(pickups[i].label, text_x, y - 8, 13.5f, paper);
-    }
+    if (near_part <= 0.0f) return changed;
 
-    constexpr float level_y = 474.0f;
-    text("Levels", panel_x + 14, level_y, 13.5f, paper);
+    constexpr float level_y = 484.0f;
+    text("Levels", panel_x + 2, level_y, 13.5f, paper);
 
     // Auto, then every level of this area from the lowest to the highest, each in its own colour.
-    constexpr float control_x = panel_x + 14;
+    constexpr float control_x = panel_x + 2;
     constexpr float control_y = level_y + 23;
-    constexpr float control_w = panel_w - 26;
+    constexpr float control_w = panel_w - 2;
     constexpr float control_h = 28;
     constexpr float gap = 2;
     constexpr float auto_w = 38;
     const int count = BbMapStatic::LevelCount(), chosen = BbMapStatic::ChosenLevel(),
               player = BbMapStatic::PlayerLevel();
     const float level_w = (control_w - auto_w - count * gap) / std::max(1, count);
-    const ImGuiIO& io = ImGui::GetIO();
     for (int i = 0; i <= count; ++i) {
         const float x = i ? control_x + auto_w + gap + (i - 1) * (level_w + gap) : control_x;
         const float w = i ? level_w : auto_w;
@@ -171,9 +150,9 @@ inline void IllustratedLegend(ImDrawList* draw, ImFont* font,
     }
     char line[64] = "1 is the lowest level.";
     if (player) std::snprintf(line, sizeof line, "You are on level %d.", player);
-    text(line, panel_x + 14, control_y + 42, 10.5f, player ? paper : dim);
-    text("Lighter floors are higher.", panel_x + 14, control_y + 60, 10.5f, muted);
-    text("Steps mark stairs and ramps.", panel_x + 14, control_y + 76, 10.5f, muted);
-    text(controller ? "D-pad left/right: change level" : "Left/right arrow: change level", panel_x + 14, control_y + 98,
-         10.5f, dim);
+    text(line, panel_x + 2, control_y + 42, 10.5f, player ? paper : dim);
+    text("Lighter floors are higher.", panel_x + 2, control_y + 57, 10.5f, muted);
+    text(controller ? "D-pad up/down: move, A: tick" : "Up/down arrow: move, Enter: tick", panel_x + 2, control_y + 78, 10.5f, dim);
+    text(controller ? "D-pad left/right: change level" : "Left/right arrow: change level", panel_x + 2, control_y + 93, 10.5f, dim);
+    return changed;
 }

@@ -25,11 +25,13 @@ INSTALL  (game and launcher closed)
 
 CONTROLS
   Open or close       tap Back, or M, or the Map tile in the pause menu. Hold Back for Gestures.
-  See what it is      left stick: moves a cursor. Put it, or the mouse, on a pickup, lamp, ladder, gate or NPC to see its name.
+  See what it is      left stick: moves a cursor. Put it, or the mouse, on anything on the map to see what it is.
   Move the map        right stick, or drag with the mouse
   Zoom                LT and RT, the mouse wheel, or - and +
-  World map           zoom out all the way. Places where you have lit a lamp are shown, the others are only blurred dark shapes. Point at a shown place and zoom in to open it.
+  World map           zoom out all the way. Places where you have lit a lamp are shown, the others are only dark smudges. Point at a shown place and zoom in to open it.
   Centre on you       Y, or Home
+  Choose what to see  D-pad up and down, or the up and down arrow keys: move in the list beside the map. A, or Enter: tick or untick. A click on a
+                      row does the same. The map remembers your choice. Items you have picked up disappear by themselves.
   Change level        D-pad left and right, or the left and right arrow keys: step through Auto and the levels of the area (1 is the lowest).
                       Auto follows the level you are on.
   Turning view        X, or R: north up, or the way your hunter faces up. The map remembers your choice.

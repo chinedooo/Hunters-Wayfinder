@@ -2,6 +2,12 @@
 
 The add-on by version, newest first. More detail is in `hunters_atlas/source/build/CHANGES.txt`.
 
+## 0.7: Filter list
+
+- Tick what the map should show: lamps, bosses, NPCs, hostile hunters, one-time drops, weapons and attire, keys, runes, blood gems, notes, gates, ladders and more.
+- D-pad up and down move in the list, A ticks. The choice is remembered.
+- Every item in the 16 areas is on the map, and disappears once it has been picked up.
+
 ## 0.6: Smooth zoom and a world map
 
 - Zooming is one smooth movement. Zoom out far enough and the area flows into a map of the whole world.
