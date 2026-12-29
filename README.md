@@ -4,9 +4,9 @@ A full map for Bloodborne on PC. Lantern Engine is the first version supported; 
 
 **[Download the latest release](https://github.com/chinedooo/Hunters-Wayfinder/releases/latest)**. It is complete except for ReShade.
 
-**Based on [Hunter's Atlas](https://github.com/MikeTat1988/HuntersAtlas) by MikeTat1988.** This add-on puts his map into current versions of Lantern Engine and adds a view that turns the map to match the way your hunter is facing.
+**Based on [Hunter's Atlas](https://github.com/MikeTat1988/HuntersAtlas) by MikeTat1988. The maps were redrawn for this mod from the game's data.** The background, the icons, some data files and much of the code are his.
 
-The maps are included and redrawn: every level has its own colour, stairs and ramps are marked, and places you can't reach are gone. Zoom out, and they join into one world map.
+This add-on runs in current versions of Lantern Engine and can turn the map to match the way your hunter is facing. On the redrawn maps, every level has its own colour, stairs and ramps are marked, and places you can't reach are gone. Zoom out, and they join into one world map.
 
 ![The world map](images/world-map.jpg)
 
@@ -134,7 +134,7 @@ You only need this if you want to change the code: the built add-on is in the re
 
 ## Credits
 
-- **MikeTat1988 and contributors**: made [Hunter's Atlas](https://github.com/MikeTat1988/HuntersAtlas): the maps, the art and the code
+- **MikeTat1988 and contributors**: made [Hunter's Atlas](https://github.com/MikeTat1988/HuntersAtlas), which this mod is based on. The background, the icons, some data files and much of the code are from it. The maps were redrawn for this mod from the game's data
 - **Filipe Ramos (u/Dibilowas)**: the "Bloodborne World Map", which the look of the redrawn maps and the layout of the world map are modelled on
 - **Supermedo and contributors**: [bbport](https://github.com/Supermedo/bloodborne_pc), the port Hunter's Atlas was first made for
 - **Awaken**: [Lantern Engine](https://github.com/Awakenchan/LanternEngine)
@@ -145,4 +145,4 @@ MikeTat1988 also has a [complete Lantern edition of Hunter's Atlas](https://gith
 
 **AI disclosure:** the Lantern add-on, the turning view, the cursor, the level control, the filter list, the lamp travel switch, the padlocks on gates, the maps to find, the redrawn maps, the world map, the fixes and this page were made with an AI (Claude, by Anthropic).
 
-**Licence:** the code is GPL-2.0-or-later, see [LICENSE](LICENSE). The maps were redrawn for this mod from the game's data. The background, icons and some data files are from Hunter's Atlas by MikeTat1988.
+**Licence:** the code is GPL-2.0-or-later, see [LICENSE](LICENSE).

@@ -1,4 +1,4 @@
-A full map for Bloodborne in Lantern Engine. Based on [Hunter's Atlas](https://github.com/MikeTat1988/HuntersAtlas) by MikeTat1988.
+A full map for Bloodborne in Lantern Engine. Based on [Hunter's Atlas](https://github.com/MikeTat1988/HuntersAtlas) by MikeTat1988. **The maps were redrawn for this mod from the game's data.** The background, the icons, some data files and much of the code are his.
 
 **Pick one download below:**
 
