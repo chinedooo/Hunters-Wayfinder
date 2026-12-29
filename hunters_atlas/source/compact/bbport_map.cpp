@@ -948,7 +948,7 @@ void Draw() {
     }
     if(!travel_message.empty())draw->AddText(font,14*scale,at(175,634),paper,travel_message.c_str());
     if(!BbMapFeatures::Error().empty())draw->AddText(font,12*scale,at(175,614),muted,BbMapFeatures::Error().c_str());
-    if(illustrated)IllustratedLegend(draw,font,layout,scale,std::getenv("BB_ATLAS_PASSAGE"),controller);
+    if(illustrated)IllustratedLegend(draw,font,layout,scale,controller);
     if(!card.empty()) { // what the cursor or the mouse is on
         std::vector<std::string> lines;
         for(size_t from=0;from<=card.size();){const size_t to=std::min(card.find('\n',from),card.size());std::string line=card.substr(from,to-from);if(card_shape>=0&&line.ends_with(" x1"))line.resize(line.size()-3);lines.push_back(std::move(line));from=to+1;}

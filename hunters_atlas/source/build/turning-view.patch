@@ -1,6 +1,6 @@
 diff -ru a/compact/bbport_map.cpp b/compact/bbport_map.cpp
---- a/compact/bbport_map.cpp	2026-12-28 16:14:23.896474300 -0500
-+++ b/compact/bbport_map.cpp	2026-12-28 19:48:34.916156000 -0500
+--- a/compact/bbport_map.cpp	2026-12-28 20:43:33.376335500 -0500
++++ b/compact/bbport_map.cpp	2026-12-28 20:43:54.817437100 -0500
 @@ -1,4 +1,5 @@
  // SPDX-License-Identifier: GPL-2.0-or-later
 +// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (turning view, footer, compass and level control). See build/CHANGES.txt.
@@ -234,7 +234,7 @@ diff -ru a/compact/bbport_map.cpp b/compact/bbport_map.cpp
      if(!travel_message.empty())draw->AddText(font,14*scale,at(175,634),paper,travel_message.c_str());
      if(!BbMapFeatures::Error().empty())draw->AddText(font,12*scale,at(175,614),muted,BbMapFeatures::Error().c_str());
 -    if(illustrated)IllustratedLegend(draw,font,layout,scale,std::getenv("BB_ATLAS_PASSAGE"));
-+    if(illustrated)IllustratedLegend(draw,font,layout,scale,std::getenv("BB_ATLAS_PASSAGE"),controller);
++    if(illustrated)IllustratedLegend(draw,font,layout,scale,controller);
 +    if(!card.empty()) { // what the cursor or the mouse is on
 +        std::vector<std::string> lines;
 +        for(size_t from=0;from<=card.size();){const size_t to=std::min(card.find('\n',from),card.size());std::string line=card.substr(from,to-from);if(card_shape>=0&&line.ends_with(" x1"))line.resize(line.size()-3);lines.push_back(std::move(line));from=to+1;}
@@ -280,77 +280,241 @@ diff -ru a/compact/bbport_map.cpp b/compact/bbport_map.cpp
          }
          ImGui::PopID();
          if(c.icon)BbMapArt::DrawIcon(draw,c.icon,ImVec2(px+12*scale,box.y+17*scale),24*scale);
-diff -ru a/compact/illustrated_legend.h b/compact/illustrated_legend.h
---- a/compact/illustrated_legend.h	2026-12-28 16:14:23.896474300 -0500
-+++ b/compact/illustrated_legend.h	2026-12-28 19:48:34.915155700 -0500
-@@ -1,4 +1,5 @@
+diff -ru a/compact/illustrated_draw.h b/compact/illustrated_draw.h
+--- a/compact/illustrated_draw.h	2026-12-28 20:43:33.357334800 -0500
++++ b/compact/illustrated_draw.h	2026-12-28 20:43:54.819437500 -0500
+@@ -1,55 +1,37 @@
  // SPDX-License-Identifier: GPL-2.0-or-later
-+// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (level control). See build/CHANGES.txt.
+-// Precompiled mesh decoding only. All surface union, clipping and strokes are offline.
++// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (coloured levels). See build/CHANGES.txt.
++// Precompiled mesh decoding only. Floors, levels, edges and shadows are all made offline.
+ struct IllustratedArea {
+- Mesh ground,outline,fringe,art; Buffers buffers; Json overlaps;std::string texture="forest-atlas.bbra";
+- struct Sheet {Mesh floor,edges;Json surfaces;float meanY=0;};
+- struct Crossing {Mesh mask,upper,lower,upperEdges,lowerEdges;std::vector<Sheet> sheets;int focus=-1;};
+- std::vector<Crossing> crossings;
+- std::vector<bool> lowerFocus;
++ struct Part {int level;Mesh mesh;};                  // floors of one level that belong together, with the ramps that lead there
++ struct Floor {int16_t x,z,y;uint8_t low,high;};      // one square metre of one floor: metres, metres, decimetres, and the parts it belongs to (two on a ramp)
++ Mesh ground;Buffers buffers;std::vector<Part> parts;std::vector<std::array<int,3>> levels;std::vector<Floor> floors;int focus=-1;
+ };
+ std::shared_ptr<IllustratedArea> ReadIllustrated(Area& a){
+  if(!a.manifest.at("files").contains("navigation.a3z"))return {};
+  auto j=Blob(a,"navigation.a3z");
+- if(j.at("schema")!=1)throw std::runtime_error("illustrated navigation schema");
+- auto n=std::make_shared<IllustratedArea>();n->texture=j.value("art_texture",std::string("forest-atlas.bbra"));
+- n->ground=ParseMesh(j["ground"],n->buffers);n->outline=ParseMesh(j["outline"],n->buffers);
+- n->fringe=ParseMesh(j["fringe"],n->buffers);n->art=ParseMesh(j["art"],n->buffers);
+- n->overlaps=j.value("overlaps",Json::array());
+- for(auto& o:n->overlaps){IllustratedArea::Crossing c;
+-  c.mask=ParseMesh(o["mask_mesh"],n->buffers);c.upper=ParseMesh(o["upper_mesh"],n->buffers);c.lower=ParseMesh(o["lower_mesh"],n->buffers);
+-  c.upperEdges=ParseMesh(o["upper_edges"],n->buffers);c.lowerEdges=ParseMesh(o["lower_edges"],n->buffers);
+-  for(auto& sj:o.value("sheets",Json::array())){IllustratedArea::Sheet s;s.floor=ParseMesh(sj["mesh"],n->buffers);s.edges=ParseMesh(sj["edges"],n->buffers);s.surfaces=sj.at("surfacesXYZ");s.meanY=sj.at("mean_y");c.sheets.push_back(std::move(s));}
+-  n->crossings.push_back(std::move(c));n->lowerFocus.push_back(false);
+- }
++ if(j.at("schema")!=2)throw std::runtime_error("illustrated navigation schema");
++ auto n=std::make_shared<IllustratedArea>();n->ground=ParseMesh(j["ground"],n->buffers);n->levels=j.at("levels").get<std::vector<std::array<int,3>>>();
++ if(n->levels.empty()||n->levels.size()>9)throw std::runtime_error("illustrated levels");
++ for(auto& p:j["parts"]){IllustratedArea::Part part{p.at("level"),ParseMesh(p["mesh"],n->buffers)};if(part.level<0||part.level>=int(n->levels.size()))throw std::runtime_error("illustrated part");n->parts.push_back(std::move(part));}
++ const auto& f=j.at("floors").get_binary();static_assert(sizeof(IllustratedArea::Floor)==8);if(f.size()%8)throw std::runtime_error("illustrated floors");
++ n->floors.resize(f.size()/8);if(!f.empty())std::memcpy(n->floors.data(),f.data(),f.size());
++ for(size_t i=0;i<n->floors.size();++i){const auto& q=n->floors[i];if(q.low>=n->parts.size()||q.high>=n->parts.size()||(i&&std::pair(q.x,q.z)<std::pair(n->floors[i-1].x,n->floors[i-1].z)))throw std::runtime_error("illustrated floor order");}
+  return n;
+ }
+ float illustratedPlayerY=0;
+-bool PointInNavigation(const Json& triangles,float x,float z){
+- for(const auto& t:triangles){float a=(t[2].get<float>()-t[0].get<float>())*(z-t[1].get<float>())-(t[3].get<float>()-t[1].get<float>())*(x-t[0].get<float>()),b=(t[4].get<float>()-t[2].get<float>())*(z-t[3].get<float>())-(t[5].get<float>()-t[3].get<float>())*(x-t[2].get<float>()),c=(t[0].get<float>()-t[4].get<float>())*(z-t[5].get<float>())-(t[1].get<float>()-t[5].get<float>())*(x-t[4].get<float>());if((a>=-.001f&&b>=-.001f&&c>=-.001f)||(a<=.001f&&b<=.001f&&c<=.001f))return true;}
+- return false;
++std::pair<const IllustratedArea::Floor*,const IllustratedArea::Floor*> FloorsAt(const IllustratedArea& n,int x,int z){
++ const auto before=[](const IllustratedArea::Floor& f,std::pair<int,int> at){return std::pair<int,int>(f.x,f.z)<at;};
++ const auto* first=n.floors.data(),*last=first+n.floors.size();return {std::lower_bound(first,last,std::pair(x,z),before),std::lower_bound(first,last,std::pair(x,z+1),before)};
+ }
+-float SurfaceDistance(const Json& surfaces,float x,float y,float z){
+- float best=1e9f;for(const auto& t:surfaces){float ax=t[0][0],ay=t[0][1],az=t[0][2],bx=t[1][0],by=t[1][1],bz=t[1][2],cx=t[2][0],cy=t[2][1],cz=t[2][2];float den=(bz-cz)*(ax-cx)+(cx-bx)*(az-cz);if(std::abs(den)<1e-8f)continue;float u=((bz-cz)*(x-cx)+(cx-bx)*(z-cz))/den,v=((cz-az)*(x-cx)+(ax-cx)*(z-cz))/den;if(u>=-.001f&&v>=-.001f&&u+v<=1.001f)best=std::min(best,std::abs(y-(u*ay+v*by+(1-u-v)*cy)));}return best;
++// The floor nearest in height to a point, no more than "reach" metres above or below it.
++const IllustratedArea::Floor* FloorNear(const IllustratedArea& n,float x,float y,float z,float reach){
++ if(!(std::abs(x)<30000&&std::abs(z)<30000&&std::abs(y)<3000))return nullptr;
++ const int cx=int(std::floor(x)),cz=int(std::floor(z));const IllustratedArea::Floor* best=nullptr;
++ for(int dx=-1;dx<=1;++dx)for(int dz=-1;dz<=1;++dz){auto [f,end]=FloorsAt(n,cx+dx,cz+dz);for(;f!=end;++f){const float d=std::abs(y-f->y*.1f)+(dx||dz?.2f:0.f);if(d<reach){reach=d;best=f;}}}
++ return best;
+ }
+-bool LowerPassage(size_t k){
+- if(!area||!area->illustrated)return false;auto& n=*area->illustrated;const char* mode=std::getenv("BB_ATLAS_PASSAGE");
+- if(mode&&std::string(mode)=="lower")return true;if(mode&&std::string(mode)=="upper")return false;
+- const auto& o=n.overlaps[k];
+- // Only actual overlap windows select a floor; slopes elsewhere remain whole.
+- if(PointInNavigation(o["overlap_geometry"]["triangles"],last_x,last_z)){
+-  float hi=SurfaceDistance(o["upper_surfaces"],last_x,illustratedPlayerY,last_z),lo=SurfaceDistance(o["lower_surfaces"],last_x,illustratedPlayerY,last_z);
+-  if(lo+.65f<hi&&lo<1.7f)n.lowerFocus[k]=true;else if(hi+.65f<lo&&hi<1.7f)n.lowerFocus[k]=false;
+- }return n.lowerFocus[k];
+-}
+-int PassageSheet(size_t k){
+- auto& crossing=area->illustrated->crossings[k];if(crossing.sheets.empty())return -1;
+- const char* mode=std::getenv("BB_ATLAS_PASSAGE");int selected=0;
+- if(mode&&(std::string(mode)=="upper"||std::string(mode)=="lower")){
+-  bool lower=std::string(mode)=="lower";for(size_t i=1;i<crossing.sheets.size();++i)if(lower?crossing.sheets[i].meanY<crossing.sheets[selected].meanY:crossing.sheets[i].meanY>crossing.sheets[selected].meanY)selected=int(i);return selected;
+- }
+- float best=1e9f;
+- for(size_t i=0;i<crossing.sheets.size();++i){float d=SurfaceDistance(crossing.sheets[i].surfaces,last_x,illustratedPlayerY,last_z);if(d<best){best=d;selected=int(i);}}
+- if(crossing.focus<0){crossing.focus=0;for(size_t i=1;i<crossing.sheets.size();++i)if(crossing.sheets[i].meanY>crossing.sheets[crossing.focus].meanY)crossing.focus=int(i);}
+- if(best<1.7f){float previous=SurfaceDistance(crossing.sheets[crossing.focus].surfaces,last_x,illustratedPlayerY,last_z);if(selected==crossing.focus||best+.65f<previous)crossing.focus=selected;}
+- return crossing.focus;
++// Auto shows the floors the hunter stands on above the rest. On a ramp the part he came from stays in front until he has left the ramp.
++void FollowLevel(){
++ if(!area||!area->illustrated)return;auto& n=*area->illustrated;const auto* f=FloorNear(n,last_x,illustratedPlayerY,last_z,1.7f);
++ if(f&&n.focus!=f->low&&n.focus!=f->high)n.focus=f->low;
+ }
+diff -ru a/compact/illustrated_legend.h b/compact/illustrated_legend.h
+--- a/compact/illustrated_legend.h	2026-12-28 20:43:33.381335400 -0500
++++ b/compact/illustrated_legend.h	2026-12-28 20:43:54.820438700 -0500
+@@ -1,15 +1,24 @@
+ // SPDX-License-Identifier: GPL-2.0-or-later
++// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (levels). See build/CHANGES.txt.
  #pragma once
  
  #include "bbport_atlas_style.h"
-@@ -10,6 +11,23 @@
- #include <cstring>
+ #include "bbport_map_art.h"
+ #include "imgui.h"
+ #include <algorithm>
++#include <array>
+ #include <cfloat>
+-#include <cstdlib>
+-#include <cstring>
++#include <cstdio>
  #include <utility>
  
-+// The passage views in the order of their buttons.
-+inline constexpr const char* kPassageViews[] = {"auto", "lower", "upper"};
-+inline constexpr const char* kPassageLabels[] = {"Auto", "Lower", "Upper"};
++namespace BbMapStatic {int LevelCount();int ChosenLevel();int PlayerLevel();void ChooseLevel(int);std::array<int,3> LevelColour(int);}
 +
-+// One button further along that row, -1 or 1. After the last one comes the first again.
++// One button further along the row Auto, 1, 2, ..., -1 or 1. After the last one comes the first again.
 +inline void StepPassageView(int step) {
-+    const char* now = std::getenv("BB_ATLAS_PASSAGE");
-+    int at = 0;
-+    for (int i = 0; i < 3; ++i) if (now && !std::strcmp(now, kPassageViews[i])) at = i;
-+    at = (at + step + 3) % 3;
-+#ifdef _WIN32
-+    _putenv_s("BB_ATLAS_PASSAGE", kPassageViews[at]);
-+#else
-+    setenv("BB_ATLAS_PASSAGE", kPassageViews[at], 1);
-+#endif
++    const int count = BbMapStatic::LevelCount() + 1;
++    if (count > 2) BbMapStatic::ChooseLevel((BbMapStatic::ChosenLevel() + step + count) % count);
 +}
 +
  inline void IllustratedPickupSymbol(ImDrawList* draw, ImVec2 center, float radius,
                                ImU32 color, int shape) {
      if (!draw || radius <= 0.0f) return;
-@@ -39,7 +57,7 @@
+@@ -39,7 +48,7 @@
  // Fixed, non-canvas map key in the reserved right artwork gutter.
  inline void IllustratedLegend(ImDrawList* draw, ImFont* font,
                          const BbAtlasStyle::Layout& layout, float scale,
 -                        const char* view) {
-+                        const char* view, bool controller) {
++                        bool controller) {
      if (!draw) return;
      if (!font) font = ImGui::GetFont();
      if (scale <= 0.0f) scale = layout.scale;
-@@ -157,8 +175,8 @@
+@@ -149,51 +158,64 @@
+     draw->AddLine(point(panel_x + 12, panel_y + 343),
+                   point(panel_x + panel_w - 12, panel_y + 343), rule,
+                   0.75f * scale);
+-    text("PASSAGE VIEW", panel_x + 12, panel_y + 353, 10.0f, muted);
++    text("LEVELS", panel_x + 12, panel_y + 353, 10.0f, muted);
+ 
++    // Auto, then every level of this area from the lowest to the highest, each in its own colour.
+     constexpr float control_x = panel_x + 12;
+     constexpr float control_y = panel_y + 374;
+     constexpr float control_w = panel_w - 24;
      constexpr float control_h = 28;
      constexpr float gap = 2;
-     constexpr float segment_w = (control_w - 2 * gap) / 3;
+-    constexpr float segment_w = (control_w - 2 * gap) / 3;
 -    const char* modes[] = {"auto", "upper", "lower"};
 -    const char* labels[] = {"Auto", "Upper", "Lower"};
-+    const auto& modes = kPassageViews;
-+    const auto& labels = kPassageLabels;
++    constexpr float auto_w = 38;
++    const int count = BbMapStatic::LevelCount(), chosen = BbMapStatic::ChosenLevel(),
++              player = BbMapStatic::PlayerLevel();
++    const float level_w = (control_w - auto_w - count * gap) / std::max(1, count);
      const ImGuiIO& io = ImGui::GetIO();
-     for (int i = 0; i < 3; ++i) {
-         const float x = control_x + i * (segment_w + gap);
-@@ -195,5 +213,7 @@
-     text("Ordinary slopes stay", panel_x + 12, panel_y + 434, 9.5f, muted);
-     text("continuous across levels.", panel_x + 12, panel_y + 448, 9.5f,
+-    for (int i = 0; i < 3; ++i) {
+-        const float x = control_x + i * (segment_w + gap);
+-        const auto bounds = rect(x, control_y, segment_w, control_h);
++    for (int i = 0; i <= count; ++i) {
++        const float x = i ? control_x + auto_w + gap + (i - 1) * (level_w + gap) : control_x;
++        const float w = i ? level_w : auto_w;
++        const auto bounds = rect(x, control_y, w, control_h);
+         const bool hovered = io.MousePos.x >= bounds.first.x &&
+                              io.MousePos.x <= bounds.second.x &&
+                              io.MousePos.y >= bounds.first.y &&
+                              io.MousePos.y <= bounds.second.y;
+         if (hovered) ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+-        const bool active = (!view&&i==0) || (view && std::strcmp(view, modes[i]) == 0);
+-        const ImU32 fill = active ? IM_COL32(105, 83, 47, 245)
+-                                  : (hovered ? IM_COL32(58, 53, 43, 245)
+-                                             : IM_COL32(34, 35, 32, 245));
++        const bool active = i == chosen;
++        ImU32 fill = active ? IM_COL32(105, 83, 47, 245)
++                            : (hovered ? IM_COL32(58, 53, 43, 245)
++                                       : IM_COL32(34, 35, 32, 245));
++        ImU32 color = active || hovered ? paper : muted;
++        if (i) {
++            const auto c = BbMapStatic::LevelColour(i);
++            const bool back = chosen && !active && !hovered;   // as on the map, the others step back
++            const int part = back ? 40 : 100;
++            fill = IM_COL32(c[0] * part / 100, c[1] * part / 100, c[2] * part / 100, 255);
++            color = back ? muted : (c[0] * 3 + c[1] * 6 + c[2] > 1050 ? IM_COL32(20, 18, 16, 255) : paper);
++        }
+         draw->AddRectFilled(bounds.first, bounds.second, fill, 2.0f * scale);
+         draw->AddRect(bounds.first, bounds.second,
+-                      active ? IM_COL32(210, 177, 112, 230) : rule,
++                      active ? IM_COL32(236, 208, 146, 255) : rule,
+                       2.0f * scale, ImDrawFlags_RoundCornersAll,
+-                      0.75f * scale);
+-        const float label_width = font->CalcTextSizeA(10.5f * scale, FLT_MAX,
+-                                                       0.0f, labels[i]).x;
+-        const float label_x = x + (segment_w - label_width / scale) * .5f;
+-        text(labels[i], label_x, control_y + 7, 10.5f,
+-             active ? paper : (hovered ? paper : muted));
+-        if (hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+-#ifdef _WIN32
+-            _putenv_s("BB_ATLAS_PASSAGE", modes[i]);
+-#else
+-            setenv("BB_ATLAS_PASSAGE", modes[i], 1);
+-#endif
+-        }
++                      (active ? 1.6f : 0.75f) * scale);
++        char label[8] = "Auto";
++        if (i) std::snprintf(label, sizeof label, "%d", i);
++        const float size = i ? 12.5f : 10.5f;
++        const float label_width = font->CalcTextSizeA(size * scale, FLT_MAX,
++                                                       0.0f, label).x;
++        text(label, x + (w - label_width / scale) * .5f, control_y + (i ? 6 : 7), size, color);
++        if (i && i == player)   // the level the hunter stands on
++            draw->AddTriangleFilled(point(x + w * .5f - 4, control_y + control_h + 7),
++                                    point(x + w * .5f + 4, control_y + control_h + 7),
++                                    point(x + w * .5f, control_y + control_h + 2), paper);
++        if (hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) BbMapStatic::ChooseLevel(i);
+     }
+-    text("Auto follows passage height.", panel_x + 12, panel_y + 412,
+-         9.5f, dim);
+-    text("Ordinary slopes stay", panel_x + 12, panel_y + 434, 9.5f, muted);
+-    text("continuous across levels.", panel_x + 12, panel_y + 448, 9.5f,
++    char line[64] = "1 is the lowest level.";
++    if (player) std::snprintf(line, sizeof line, "You are on level %d.", player);
++    text(line, panel_x + 12, panel_y + 415, 9.5f, player ? paper : dim);
++    text("Lighter floors are higher.", panel_x + 12, panel_y + 434, 9.5f, muted);
++    text("Steps mark stairs and ramps.", panel_x + 12, panel_y + 448, 9.5f,
           muted);
 +    text(controller ? "D-pad left/right: change level" : "Left/right arrow: change level", panel_x + 12, panel_y + 470,
 +         9.5f, dim);
      draw->PopClipRect();
  }
 diff -ru a/compact/map_vector.cpp b/compact/map_vector.cpp
---- a/compact/map_vector.cpp	2026-12-28 16:14:23.897474600 -0500
-+++ b/compact/map_vector.cpp	2026-12-28 19:48:34.913154200 -0500
+--- a/compact/map_vector.cpp	2026-12-28 20:43:33.363334700 -0500
++++ b/compact/map_vector.cpp	2026-12-28 20:43:54.816437100 -0500
 @@ -1,4 +1,5 @@
  // SPDX-License-Identifier: GPL-2.0-or-later
-+// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (turning view; loading jobs are never waited for at exit). See build/CHANGES.txt.
++// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (turning view; coloured levels; loading jobs are never waited for at exit). See build/CHANGES.txt.
  // Compiled vector renderer. Only bounded file decoding runs on one worker.
  // World geometry and stroke extrusion are prepared offline and uploaded once.
  #include "bbport_map_static.h"
-@@ -25,12 +26,12 @@
+@@ -11,6 +12,7 @@
+ #include <cstring>
+ #include <chrono>
+ #include <cstdlib>
++namespace BbMapStatic {int ChosenLevel();}
+ extern "C" bool BbAtlasVectorBackend(VkDevice*,VkPhysicalDevice*,VkDescriptorSet*,VkPipelineLayout*,VkPipeline*);
+ namespace BbMapStatic {namespace {
+ using namespace Atlas2;using Clock=std::chrono::steady_clock;
+@@ -25,12 +27,12 @@
  struct Hatches {std::string region;int lod=-1;uint64_t serial=0;Buffers buffers;std::vector<Hatch> layers;};
  struct GpuBuffer {VkBuffer vertices{},indices{};VkDeviceMemory vm{},im{};uint64_t serial=0;size_t bytes=0;};
  std::shared_ptr<Area> area;std::shared_ptr<Hatches> hatches;
@@ -359,22 +523,29 @@ diff -ru a/compact/map_vector.cpp b/compact/map_vector.cpp
  std::string requested,area_target,failed,error;int hatch_requested=-1,previous=-1,manual=-1,mode=0,last_lod=5;
  bool prior_valid=false;float last_x=0,last_z=0;uint64_t serial=0,requests=0,failures=0,uploads=0;double submit_ms=0,callback_ms=0;
  VkDevice device{};VkPhysicalDevice physical{};VkDescriptorSet sampler{};VkPipeline pipeline{};VkPipelineLayout layout{};GpuBuffer base_gpu,hatch_gpu,illustrated_gpu;
- std::unique_ptr<ImTextureData> parchment,white,forest,urban;
+-std::unique_ptr<ImTextureData> parchment,white,forest,urban;
 -int draw_calls=0,active_layer=-1;struct Frame {ImVec2 center,extent;float x,z,zoom,scale,opacity;bool shading,fog;std::vector<bool> flags;} frame;
++std::unique_ptr<ImTextureData> parchment,white;
 +int draw_calls=0,active_layer=-1;struct Frame {ImVec2 center,extent;float x,z,zoom,scale,opacity;bool shading,fog;std::vector<bool> flags;float turn=0;} frame;
  bool Busy(){return area_job.valid()||hatch_job.valid();}
  template<class T>bool Ready(std::future<T>& job){return job.valid()&&job.wait_for(std::chrono::seconds(0))==std::future_status::ready;}
  std::vector<unsigned char> Inflate(fs::path p,const std::string& hash){auto b=Read(p,Limit);if(b.size()<8||std::memcmp(b.data(),"A3Z1",4)||Hash(b)!=hash)throw std::runtime_error("compiled map integrity");auto size=U32(b.data()+4);if(size>Limit)throw std::runtime_error("compiled map size");std::vector<unsigned char> out(size);uLongf n=size;uLong used=uLong(b.size()-8);if(uncompress2(out.data(),&n,b.data()+8,&used)!=Z_OK||n!=size||used!=b.size()-8)throw std::runtime_error("compiled map decode");return out;}
-@@ -54,7 +55,7 @@
-   auto data=Read(fs::path(art)/item.first,64*1024*1024+12);if(data.size()<12||std::memcmp(data.data(),"BBRA",4))throw std::runtime_error("illustrated texture");int w=U32(data.data()+4),h=U32(data.data()+8);if(w<1||h<1||w>4096||h>4096||data.size()!=12+size_t(w)*h*4)throw std::runtime_error("illustrated texture bounds");auto t=make(w,h);std::memcpy(t->GetPixels(),data.data()+12,data.size()-12);ImGui::RegisterUserTexture(t.get());*item.second=std::move(t);
-  }
+@@ -50,40 +52,24 @@
+ void UploadOne(VkBuffer& buffer,VkDeviceMemory& memory,const std::vector<unsigned char>& bytes,VkBufferUsageFlags usage){if(bytes.empty())return;VkBufferCreateInfo ci{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};ci.size=bytes.size();ci.usage=usage;Check(vkCreateBuffer(device,&ci,nullptr,&buffer));VkMemoryRequirements req;vkGetBufferMemoryRequirements(device,buffer,&req);VkMemoryAllocateInfo ai{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};ai.allocationSize=req.size;ai.memoryTypeIndex=Memory(req.memoryTypeBits);Check(vkAllocateMemory(device,&ai,nullptr,&memory));Check(vkBindBufferMemory(device,buffer,memory,0));void* data;Check(vkMapMemory(device,memory,0,bytes.size(),0,&data));std::memcpy(data,bytes.data(),bytes.size());vkUnmapMemory(device,memory);}
+ void Upload(GpuBuffer& target,const Buffers& source,uint64_t id){if(target.serial==id)return;GpuBuffer next;try{UploadOne(next.vertices,next.vm,source.vertices,VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);UploadOne(next.indices,next.im,source.indices,VK_BUFFER_USAGE_INDEX_BUFFER_BIT);next.serial=id;next.bytes=source.vertices.size()+source.indices.size();if(target.vertices||target.indices)Check(vkDeviceWaitIdle(device));Free(target);target=next;++uploads;}catch(...){Free(next);throw;}}
+ void Textures(){if(white)return;auto make=[](int w,int h){auto t=std::make_unique<ImTextureData>();t->Create(ImTextureFormat_RGBA32,w,h);t->UseColors=true;static int unique=4000000;t->UniqueID=unique++;return t;};auto art=std::getenv("BB_MAP_ART_DIR");if(!art)throw std::runtime_error("compiled map art directory");auto b=Read(fs::path(art)/"parchment.bbra",64*1024*1024+12);if(b.size()<12||std::memcmp(b.data(),"BBRA",4))throw std::runtime_error("compiled map parchment");int w=U32(b.data()+4),h=U32(b.data()+8);if(w<1||h<1||w>4096||h>4096||b.size()!=12+size_t(w)*h*4)throw std::runtime_error("compiled map texture bounds");auto p=make(w,h);std::memcpy(p->GetPixels(),b.data()+12,b.size()-12);auto blank=make(2,2);std::memset(blank->GetPixels(),255,16);ImGui::RegisterUserTexture(p.get());ImGui::RegisterUserTexture(blank.get());parchment=std::move(p);white=std::move(blank);
+- for(auto item:{std::pair{"forest-atlas.bbra",&forest},std::pair{"urban-atlas.bbra",&urban}}){
+-  auto data=Read(fs::path(art)/item.first,64*1024*1024+12);if(data.size()<12||std::memcmp(data.data(),"BBRA",4))throw std::runtime_error("illustrated texture");int w=U32(data.data()+4),h=U32(data.data()+8);if(w<1||h<1||w>4096||h>4096||data.size()!=12+size_t(w)*h*4)throw std::runtime_error("illustrated texture bounds");auto t=make(w,h);std::memcpy(t->GetPixels(),data.data()+12,data.size()-12);ImGui::RegisterUserTexture(t.get());*item.second=std::move(t);
+- }
  }
 -struct Constants {float view[4],data[4],paint[4],params[4];};
 +struct Constants {float view[4],data[4],paint[4],params[4],turn[4];};
  bool Allowed(const Group& group){if(!frame.fog)return true;for(int r:group.required)if(r<0||r>=int(frame.flags.size())||!frame.flags[r])return false;return true;}
- void RenderMesh(VkCommandBuffer cmd,const Mesh& mesh,const GpuBuffer& buffer,Constants constants,int kind,std::array<float,4> paint,float width=0,int wear=0){if(!mesh.count||!buffer.vertices)return;constants.data[3]=float(kind);std::copy(paint.begin(),paint.end(),constants.paint);constants.params[2]=width;constants.params[3]=float(wear);auto texture=kind==4?forest->GetTexID():kind==5?urban->GetTexID():(kind==1||kind==3)?parchment->GetTexID():white->GetTexID();VkDescriptorSet descriptor=(VkDescriptorSet)(uintptr_t)texture;vkCmdBindDescriptorSets(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,layout,0,1,&descriptor,0,nullptr);VkDeviceSize zero=0;vkCmdBindVertexBuffers(cmd,0,1,&buffer.vertices,&zero);vkCmdBindIndexBuffer(cmd,buffer.indices,0,VK_INDEX_TYPE_UINT32);vkCmdPushConstants(cmd,layout,VK_SHADER_STAGE_VERTEX_BIT,0,sizeof(constants),&constants);if(!frame.fog){vkCmdDrawIndexed(cmd,mesh.count,1,mesh.first,int32_t(mesh.vertex),0);++draw_calls;}else for(const auto& g:mesh.groups)if(Allowed(g)){vkCmdDrawIndexed(cmd,g.count,1,mesh.first+g.first,int32_t(mesh.vertex),0);++draw_calls;}}
+-void RenderMesh(VkCommandBuffer cmd,const Mesh& mesh,const GpuBuffer& buffer,Constants constants,int kind,std::array<float,4> paint,float width=0,int wear=0){if(!mesh.count||!buffer.vertices)return;constants.data[3]=float(kind);std::copy(paint.begin(),paint.end(),constants.paint);constants.params[2]=width;constants.params[3]=float(wear);auto texture=kind==4?forest->GetTexID():kind==5?urban->GetTexID():(kind==1||kind==3)?parchment->GetTexID():white->GetTexID();VkDescriptorSet descriptor=(VkDescriptorSet)(uintptr_t)texture;vkCmdBindDescriptorSets(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,layout,0,1,&descriptor,0,nullptr);VkDeviceSize zero=0;vkCmdBindVertexBuffers(cmd,0,1,&buffer.vertices,&zero);vkCmdBindIndexBuffer(cmd,buffer.indices,0,VK_INDEX_TYPE_UINT32);vkCmdPushConstants(cmd,layout,VK_SHADER_STAGE_VERTEX_BIT,0,sizeof(constants),&constants);if(!frame.fog){vkCmdDrawIndexed(cmd,mesh.count,1,mesh.first,int32_t(mesh.vertex),0);++draw_calls;}else for(const auto& g:mesh.groups)if(Allowed(g)){vkCmdDrawIndexed(cmd,g.count,1,mesh.first+g.first,int32_t(mesh.vertex),0);++draw_calls;}}
++void RenderMesh(VkCommandBuffer cmd,const Mesh& mesh,const GpuBuffer& buffer,Constants constants,int kind,std::array<float,4> paint,float width=0,int wear=0){if(!mesh.count||!buffer.vertices)return;constants.data[3]=float(kind);std::copy(paint.begin(),paint.end(),constants.paint);constants.params[2]=width;constants.params[3]=float(wear);auto texture=kind==1?parchment->GetTexID():white->GetTexID();VkDescriptorSet descriptor=(VkDescriptorSet)(uintptr_t)texture;vkCmdBindDescriptorSets(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,layout,0,1,&descriptor,0,nullptr);VkDeviceSize zero=0;vkCmdBindVertexBuffers(cmd,0,1,&buffer.vertices,&zero);vkCmdBindIndexBuffer(cmd,buffer.indices,0,VK_INDEX_TYPE_UINT32);vkCmdPushConstants(cmd,layout,VK_SHADER_STAGE_VERTEX_BIT,0,sizeof(constants),&constants);if(!frame.fog){vkCmdDrawIndexed(cmd,mesh.count,1,mesh.first,int32_t(mesh.vertex),0);++draw_calls;}else for(const auto& g:mesh.groups)if(Allowed(g)){vkCmdDrawIndexed(cmd,g.count,1,mesh.first+g.first,int32_t(mesh.vertex),0);++draw_calls;}}
  void Callback(const ImDrawList*,const ImDrawCmd* command){auto start=Clock::now();try{
-@@ -63,7 +64,8 @@
+  if(!area||active_layer<0||active_layer>=int(area->layers.size())||!parchment||parchment->Status!=ImTextureStatus_OK||white->Status!=ImTextureStatus_OK)return;
+  if(!BbAtlasVectorBackend(&device,&physical,&sampler,&layout,&pipeline))throw std::runtime_error("compiled vector pipeline");auto* state=static_cast<ImGui_ImplVulkan_RenderState*>(ImGui::GetPlatformIO().Renderer_RenderState);if(!state)return;
   if(!area->illustrated)Upload(base_gpu,area->buffers,area->serial);if(hatches&&hatches->region==area->region)Upload(hatch_gpu,hatches->buffers,hatches->serial);
   auto* dd=ImGui::GetDrawData();auto pos=dd->DisplayPos,size=dd->DisplaySize,scale=dd->FramebufferScale;if(size.x<=0||size.y<=0)return;
   auto clip=command->ClipRect;float x0=std::clamp((clip.x-pos.x)*scale.x,0.f,size.x*scale.x),y0=std::clamp((clip.y-pos.y)*scale.y,0.f,size.y*scale.y),x1=std::clamp((clip.z-pos.x)*scale.x,0.f,size.x*scale.x),y1=std::clamp((clip.w-pos.y)*scale.y,0.f,size.y*scale.y);if(x1<=x0||y1<=y0)return;VkRect2D scissor{{int32_t(x0),int32_t(y0)},{uint32_t(x1-x0),uint32_t(y1-y0)}};vkCmdSetScissor(state->CommandBuffer,0,1,&scissor);vkCmdBindPipeline(state->CommandBuffer,VK_PIPELINE_BIND_POINT_GRAPHICS,pipeline);vkCmdBindDescriptorSets(state->CommandBuffer,VK_PIPELINE_BIND_POINT_GRAPHICS,layout,1,1,&sampler,0,nullptr);
@@ -383,24 +554,92 @@ diff -ru a/compact/map_vector.cpp b/compact/map_vector.cpp
 + Constants c{{2*frame.zoom/size.x,2*frame.zoom/size.y,2*(frame.center.x-fx*frame.zoom-pos.x)/size.x-1,2*(frame.center.y+fz*frame.zoom-pos.y)/size.y-1},{(area->bounds[0]+area->bounds[2])*.5f,(area->bounds[1]+area->bounds[3])*.5f,std::max(area->bounds[2]-area->bounds[0],area->bounds[3]-area->bounds[1]),0},{},{2/size.x,2/size.y,0,0},{tc,-ts,ts,tc}};
   if(area->illustrated){
    auto& n=*area->illustrated;Upload(illustrated_gpu,n.buffers,area->serial);auto cmd=state->CommandBuffer;draw_calls=0;
-   // The old world-width green fringe read as a heavy border at close zoom.
-@@ -116,8 +118,8 @@
+-  // The old world-width green fringe read as a heavy border at close zoom.
+-  // Keep the source footprint and use a restrained screen-width warm ink edge.
+-  RenderMesh(cmd,n.ground,illustrated_gpu,c,3,{.77f,.68f,.48f,1});
+-  RenderMesh(cmd,n.outline,illustrated_gpu,c,2,{.30f,.25f,.18f,.92f},std::clamp(.55f*frame.scale,.55f,1.65f));
+-  if(forest&&urban&&forest->Status==ImTextureStatus_OK&&urban->Status==ImTextureStatus_OK)RenderMesh(cmd,n.art,illustrated_gpu,c,n.texture=="urban-atlas.bbra"?5:4,{.88f,.90f,.85f,.95f});
+-  for(size_t k=0;k<n.crossings.size();++k){const auto& p=n.crossings[k];bool lower=LowerPassage(k);
+-   auto any=[&](const Mesh& m){if(!frame.fog)return m.count>0;for(const auto& g:m.groups)if(Allowed(g))return true;return false;};
+-   int sheet=PassageSheet(k);
+-   if(sheet>=0){
+-    if(!any(p.sheets[sheet].floor)){sheet=-1;for(size_t i=0;i<p.sheets.size();++i)if(any(p.sheets[i].floor)){sheet=int(i);break;}}
+-    if(sheet>=0){RenderMesh(cmd,p.sheets[sheet].edges,illustrated_gpu,c,2,{.23f,.20f,.16f,.94f},std::clamp(frame.scale,.75f,3.f));RenderMesh(cmd,p.sheets[sheet].floor,illustrated_gpu,c,3,{.80f,.71f,.51f,1});continue;}
+-   }
+-   if(!any(lower?p.lower:p.upper)&&any(lower?p.upper:p.lower))lower=!lower;
+-   // The selected passage occludes underlying geometry only at its real footprint.
+-   // A connected overlap region can contain unrelated routes: never erase it wholesale.
+-   RenderMesh(cmd,lower?p.lowerEdges:p.upperEdges,illustrated_gpu,c,2,{.23f,.20f,.16f,.94f},std::clamp(frame.scale,.75f,3.f));
+-   RenderMesh(cmd,lower?p.lower:p.upper,illustrated_gpu,c,3,lower?std::array<float,4>{.64f,.58f,.46f,1}:std::array<float,4>{.84f,.73f,.50f,1});
+-  }
++  // Everything from low to high; then the level in front, chosen or followed. While one is chosen, the others step back.
++  const int chosen=ChosenLevel()-1,focus=chosen<0&&prior_valid?n.focus:-1;const float line=std::clamp(.3f*frame.zoom,.9f*frame.scale,1.7f*frame.scale),back=chosen<0?1.f:.40f;
++  RenderMesh(cmd,n.ground,illustrated_gpu,c,3,{back,back,back,1},line);
++  for(size_t k=0;k<n.parts.size();++k)if(chosen<0?int(k)==focus:n.parts[k].level==chosen)RenderMesh(cmd,n.parts[k].mesh,illustrated_gpu,c,3,{1,1,1,1},line);
+   callback_ms=std::chrono::duration<double,std::milli>(Clock::now()-start).count();return;
+  }
+  auto cmd=state->CommandBuffer;const auto& active=area->layers[active_layer];float low=active.anchor,high=low;for(const auto& l:area->layers)if(std::abs(l.anchor-active.anchor)<=6){low=std::min(low,l.low);high=std::max(high,l.high);}draw_calls=0;
+@@ -98,28 +84,41 @@
+ } // anonymous
+ 
+ bool Illustrated(){return area&&bool(area->illustrated);}
++// Levels are counted from 1, the lowest; 0 is Auto.
++int LevelCount(){return Illustrated()?int(area->illustrated->levels.size()):0;}
++std::array<int,3> LevelColour(int level){return level>0&&level<=LevelCount()?area->illustrated->levels[level-1]:std::array<int,3>{128,128,128};}
++int ChosenLevel(){const char* v=std::getenv("BB_ATLAS_PASSAGE");const int level=v?std::atoi(v):0;return level>0&&level<=LevelCount()?level:0;}
++int PlayerLevel(){return Illustrated()&&prior_valid&&area->illustrated->focus>=0?area->illustrated->parts[area->illustrated->focus].level+1:0;}
++void ChooseLevel(int level){const auto value=level>0?std::to_string(level):std::string("auto");
++#ifdef _WIN32
++ _putenv_s("BB_ATLAS_PASSAGE",value.c_str());
++#else
++ setenv("BB_ATLAS_PASSAGE",value.c_str(),1);
++#endif
++}
++// A mark on a floor that lies beneath the one drawn at its spot is left out.
+ bool PassageMarkerVisible(float x,float y,float z){
+- if(!area||!area->illustrated)return true;auto& n=*area->illustrated;
+- for(size_t k=0;k<n.overlaps.size();++k){const auto& o=n.overlaps[k];if(!PointInNavigation(o["overlap_geometry"]["triangles"],x,z))continue;
+-  int sheet=PassageSheet(k);float chosen=1e9f,other=1e9f;
+-  if(sheet>=0){auto& crossing=n.crossings[k];chosen=SurfaceDistance(crossing.sheets[sheet].surfaces,x,y,z);for(size_t i=0;i<crossing.sheets.size();++i)if(int(i)!=sheet)other=std::min(other,SurfaceDistance(crossing.sheets[i].surfaces,x,y,z));}
+-  else{bool lower=LowerPassage(k);chosen=SurfaceDistance(o[lower?"lower_surfaces":"upper_surfaces"],x,y,z);other=SurfaceDistance(o[lower?"upper_surfaces":"lower_surfaces"],x,y,z);}
+-  if(chosen<1e8f&&chosen>2.f&&other+.35f<chosen)return false;
+- }return true;
++ if(!Illustrated())return true;const auto& n=*area->illustrated;const auto* own=FloorNear(n,x,y,z,3.f);if(!own)return true;
++ const int chosen=ChosenLevel()-1,focus=chosen<0&&prior_valid?n.focus:-1;const IllustratedArea::Floor* top=nullptr,*front=nullptr;
++ for(auto [f,end]=FloorsAt(n,own->x,own->z);f!=end;++f){
++  if(!top||f->y>top->y)top=f;
++  if((chosen<0?f->low==focus||f->high==focus:n.parts[f->low].level<=chosen&&chosen<=n.parts[f->high].level)&&(!front||f->y>front->y))front=f;
++ }
++ return std::abs((front?front:top)->y-own->y)<=20;
+ }
+ 
+ bool Enabled(){const char* e=std::getenv("BB_ATLAS2_ENABLED");return e&&std::string(e)=="1";}
+-bool Load(const std::string& region){if(!Enabled()||region.empty())return false;Pump();if(requested!=region){requested=region;previous=-1;prior_valid=false;manual=-1;}if(area&&area->region==region)return true;if(failed==region||Busy())return false;++requests;area_target=region;uint64_t id=++serial;area_job=std::async(std::launch::async,[region,id](){return ReadArea(region,id);});return false;}
+-int Select(const std::string& region,float x,float y,float z,bool valid,bool continuity){illustratedPlayerY=y;if(!valid||!Load(region)){prior_valid=false;previous=-1;return -1;}bool keep=continuity&&prior_valid&&std::hypot(x-last_x,z-last_z)<20;int selected=area->grid.Select(x,y,z,keep?previous:-1,keep?.35f:0.f,manual);if(selected<0&&area->illustrated){float best=1e9f;for(size_t i=0;i<area->layers.size();++i){float d=std::abs(area->layers[i].anchor-y);if(d<best){best=d;selected=int(i);}}}if(continuity){previous=selected;last_x=x;last_z=z;prior_valid=selected>=0;}return selected;}
++bool Load(const std::string& region){if(!Enabled()||region.empty())return false;Pump();if(requested!=region){requested=region;ChooseLevel(0);previous=-1;prior_valid=false;manual=-1;}if(area&&area->region==region)return true;if(failed==region||Busy())return false;++requests;area_target=region;uint64_t id=++serial;area_job=std::async(std::launch::async,[region,id](){return ReadArea(region,id);});return false;}
++int Select(const std::string& region,float x,float y,float z,bool valid,bool continuity){illustratedPlayerY=y;if(!valid||!Load(region)){prior_valid=false;previous=-1;return -1;}bool keep=continuity&&prior_valid&&std::hypot(x-last_x,z-last_z)<20;int selected=area->grid.Select(x,y,z,keep?previous:-1,keep?.35f:0.f,manual);if(selected<0&&area->illustrated){float best=1e9f;for(size_t i=0;i<area->layers.size();++i){float d=std::abs(area->layers[i].anchor-y);if(d<best){best=d;selected=int(i);}}}if(continuity){previous=selected;last_x=x;last_z=z;prior_valid=selected>=0;if(prior_valid)FollowLevel();}return selected;}
+ int StrictLayer(const std::string& region,float x,float y,float z,bool valid){return valid&&Load(region)?area->grid.Select(x,y,z):-1;}
+ int Primary(const std::string& region){return Load(region)?area->primary:-1;}
  int ManualLayer(){return manual;}int Mode(){return mode;}
  void Command(const std::string& c){if(c=="atlas2-floor-auto"){manual=-1;previous=-1;prior_valid=false;}if(c.rfind("atlas2-floor ",0)==0)try{int v=std::stoi(c.substr(13));if(area&&v>=0&&v<int(area->layers.size()))manual=v;}catch(...){}/* Raster/reference fallback is deliberately absent from this runtime. */}
  Json ProjectionMetrics(float,float,float){return {{"roundtrip_world_delta",0},{"roundtrip_pixel_delta",0},{"kind","direct world coordinates on GPU"}};}
 -void Draw(ImDrawList* draw,const std::string& region,int layer,ImVec2 center,ImVec2 extent,float x,float z,float zoom,float opacity,bool shading,float scale){auto start=Clock::now();if(!std::isfinite(x)||!std::isfinite(z)||!std::isfinite(zoom)||zoom<=0||!std::isfinite(scale)||scale<=0||!Load(region)||layer<0||layer>=int(area->layers.size())){draw->AddText(center,IM_COL32(223,214,187,255),error.empty()?"Loading map...":"Map data unavailable. See the launcher log.");return;}
 - try{Textures();last_lod=std::clamp(int(std::lround(std::log(5.5f*1.41421356237f*scale/std::max(.0001f,zoom*.125f))/std::log(1.5f))),2,17);if(!area->illustrated)RequestHatches(last_lod);frame={center,extent,x,z,zoom,scale,std::clamp(opacity,0.f,1.f),shading,BbMapFeatures::FogEnabled(),BbMapFeatures::StaticRegionVisibility(region)};active_layer=layer;draw->AddCallback(Callback,nullptr);draw->AddCallback(ImGui::GetPlatformIO().DrawCallback_ResetRenderState,nullptr);}catch(const std::exception& e){error=e.what();++failures;}submit_ms=std::chrono::duration<double,std::milli>(Clock::now()-start).count();}
+-Json Stats(){return {{"schema",2},{"format","compiled-vector-v1"},{"mode",0},{"area_loaded",area&&area->region==requested},{"region_id",requested},{"layer",previous},{"draw_layer",active_layer},{"lod",last_lod},{"hatch_lod",area&&area->illustrated?last_lod:(hatches?hatches->lod:-1)},{"loader_jobs",int(area_job.valid())+int(hatch_job.valid())},{"loader_worker_limit",1},{"loader_requests",requests},{"gpu_buffer_bytes",base_gpu.bytes+hatch_gpu.bytes+illustrated_gpu.bytes},{"gpu_upload_batches_total",uploads},{"draw_calls",draw_calls},{"submit_ms",submit_ms},{"callback_ms",callback_ms},{"integrity_failures",failures},{"local_candidates",area?area->grid.last_candidates:0},{"illustrated",area&&bool(area->illustrated)},{"overlap_count",area&&area->illustrated?area->illustrated->crossings.size():0},{"per_frame_tessellation",false},{"collision_extraction",false},{"error",error}};}
 +void Draw(ImDrawList* draw,const std::string& region,int layer,ImVec2 center,ImVec2 extent,float x,float z,float zoom,float opacity,bool shading,float scale,float turn){auto start=Clock::now();if(!std::isfinite(x)||!std::isfinite(z)||!std::isfinite(zoom)||zoom<=0||!std::isfinite(scale)||scale<=0||!Load(region)||layer<0||layer>=int(area->layers.size())){draw->AddText(center,IM_COL32(223,214,187,255),error.empty()?"Loading map...":"Map data unavailable. See the launcher log.");return;}
 + try{Textures();last_lod=std::clamp(int(std::lround(std::log(5.5f*1.41421356237f*scale/std::max(.0001f,zoom*.125f))/std::log(1.5f))),2,17);if(!area->illustrated)RequestHatches(last_lod);frame={center,extent,x,z,zoom,scale,std::clamp(opacity,0.f,1.f),shading,BbMapFeatures::FogEnabled(),BbMapFeatures::StaticRegionVisibility(region),turn};active_layer=layer;draw->AddCallback(Callback,nullptr);draw->AddCallback(ImGui::GetPlatformIO().DrawCallback_ResetRenderState,nullptr);}catch(const std::exception& e){error=e.what();++failures;}submit_ms=std::chrono::duration<double,std::milli>(Clock::now()-start).count();}
- Json Stats(){return {{"schema",2},{"format","compiled-vector-v1"},{"mode",0},{"area_loaded",area&&area->region==requested},{"region_id",requested},{"layer",previous},{"draw_layer",active_layer},{"lod",last_lod},{"hatch_lod",area&&area->illustrated?last_lod:(hatches?hatches->lod:-1)},{"loader_jobs",int(area_job.valid())+int(hatch_job.valid())},{"loader_worker_limit",1},{"loader_requests",requests},{"gpu_buffer_bytes",base_gpu.bytes+hatch_gpu.bytes+illustrated_gpu.bytes},{"gpu_upload_batches_total",uploads},{"draw_calls",draw_calls},{"submit_ms",submit_ms},{"callback_ms",callback_ms},{"integrity_failures",failures},{"local_candidates",area?area->grid.last_candidates:0},{"illustrated",area&&bool(area->illustrated)},{"overlap_count",area&&area->illustrated?area->illustrated->crossings.size():0},{"per_frame_tessellation",false},{"collision_extraction",false},{"error",error}};}
++Json Stats(){return {{"schema",2},{"format","compiled-vector-v1"},{"mode",0},{"area_loaded",area&&area->region==requested},{"region_id",requested},{"layer",previous},{"draw_layer",active_layer},{"lod",last_lod},{"hatch_lod",area&&area->illustrated?last_lod:(hatches?hatches->lod:-1)},{"loader_jobs",int(area_job.valid())+int(hatch_job.valid())},{"loader_worker_limit",1},{"loader_requests",requests},{"gpu_buffer_bytes",base_gpu.bytes+hatch_gpu.bytes+illustrated_gpu.bytes},{"gpu_upload_batches_total",uploads},{"draw_calls",draw_calls},{"submit_ms",submit_ms},{"callback_ms",callback_ms},{"integrity_failures",failures},{"local_candidates",area?area->grid.last_candidates:0},{"illustrated",area&&bool(area->illustrated)},{"level_count",LevelCount()},{"per_frame_tessellation",false},{"collision_extraction",false},{"error",error}};}
  void ReleaseGpu(){if(device){vkDeviceWaitIdle(device);Free(illustrated_gpu);Free(base_gpu);Free(hatch_gpu);}device={};physical={};pipeline={};layout={};sampler={};}
- void Shutdown(){if(area_job.valid())try{area_job.get();}catch(...){}if(hatch_job.valid())try{hatch_job.get();}catch(...){}ReleaseGpu();for(auto* t:{&parchment,&white,&forest,&urban})if(*t&&(*t)->GetTexID()==ImTextureID_Invalid&&!(*t)->BackendUserData){ImGui::UnregisterUserTexture(t->get());t->reset();}area.reset();hatches.reset();requested.clear();failed.clear();previous=-1;prior_valid=false;}
+-void Shutdown(){if(area_job.valid())try{area_job.get();}catch(...){}if(hatch_job.valid())try{hatch_job.get();}catch(...){}ReleaseGpu();for(auto* t:{&parchment,&white,&forest,&urban})if(*t&&(*t)->GetTexID()==ImTextureID_Invalid&&!(*t)->BackendUserData){ImGui::UnregisterUserTexture(t->get());t->reset();}area.reset();hatches.reset();requested.clear();failed.clear();previous=-1;prior_valid=false;}
++void Shutdown(){if(area_job.valid())try{area_job.get();}catch(...){}if(hatch_job.valid())try{hatch_job.get();}catch(...){}ReleaseGpu();for(auto* t:{&parchment,&white})if(*t&&(*t)->GetTexID()==ImTextureID_Invalid&&!(*t)->BackendUserData){ImGui::UnregisterUserTexture(t->get());t->reset();}area.reset();hatches.reset();requested.clear();failed.clear();previous=-1;prior_valid=false;}
+ } // namespace
+ void BbAtlasVectorReleaseGpu(){BbMapStatic::ReleaseGpu();}
 diff -ru a/compact/vector.vert b/compact/vector.vert
---- a/compact/vector.vert	2026-12-28 16:14:23.829471200 -0500
-+++ b/compact/vector.vert	2026-12-28 19:48:34.915155700 -0500
-@@ -1,12 +1,13 @@
+--- a/compact/vector.vert	2026-12-28 20:43:33.377335400 -0500
++++ b/compact/vector.vert	2026-12-28 20:43:54.818438200 -0500
+@@ -1,25 +1,23 @@
  #version 450
-+// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (the turn push constant). See build/CHANGES.txt.
++// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (the turn push constant, coloured levels). See build/CHANGES.txt.
  layout(location=0) in vec2 position;
  layout(location=1) in vec2 auxiliary;
  layout(location=2) in vec4 colour;
@@ -414,8 +653,17 @@ diff -ru a/compact/vector.vert b/compact/vector.vert
   if(p.data.w>3.5) {
    outColour=p.paint;outUV=auxiliary;
   } else if(p.data.w>2.5) {
-@@ -19,7 +20,7 @@
-   outUV=fract(world*.035);
+-  // Stable world-space grain, clipped to exact source-derived polygon triangles.
+-  vec2 world=vec2(position.x,-position.y);
+-  float broad=sin(world.x*.31+sin(world.y*.18))*sin(world.y*.29+sin(world.x*.13));
+-  float fine=fract(sin(dot(world,vec2(12.9898,78.233)))*43758.5453);
+-  float grain=.90+.075*broad+.025*fine;
+-  outColour=vec4(p.paint.rgb*grain,p.paint.a);
+-  outUV=fract(world*.035);
++  // Floors, edges and shadows of all levels in one drawing, from low to high. An edge keeps its width on the screen.
++  float distance=colour.a<0.01?p.params.z*0.5+0.5:max(0.0,p.params.z*0.5-0.5);
++  projected+=vec2(dot(auxiliary,p.turn.xy),dot(auxiliary,p.turn.zw))*p.params.xy*distance;
++  outColour=colour*p.paint;outUV=vec2(0.5);
   } else if(p.data.w>1.5) {
    float distance=colour.a<0.5?p.params.z*0.5+0.5:max(0.0,p.params.z*0.5-0.5);
 -  projected+=auxiliary*p.params.xy*distance;
@@ -424,8 +672,8 @@ diff -ru a/compact/vector.vert b/compact/vector.vert
    outColour=vec4(p.paint.rgb,alpha*colour.a);outUV=vec2(0.5);
   } else if(p.data.w>0.5) {
 diff -ru a/compact/vector_backend.cpp b/compact/vector_backend.cpp
---- a/compact/vector_backend.cpp	2026-12-28 16:14:23.831475200 -0500
-+++ b/compact/vector_backend.cpp	2026-12-28 19:48:34.914154700 -0500
+--- a/compact/vector_backend.cpp	2026-12-28 20:43:33.371334800 -0500
++++ b/compact/vector_backend.cpp	2026-12-28 20:43:54.819437500 -0500
 @@ -1,3 +1,4 @@
 +// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (room for the turn push constant). See build/CHANGES.txt.
  // dear imgui: Renderer Backend for Vulkan
@@ -441,15 +689,15 @@ diff -ru a/compact/vector_backend.cpp b/compact/vector_backend.cpp
    if(vkCreatePipelineLayout(v->Device,&ci,v->Allocator,&atlas_layout)!=VK_SUCCESS)return false;
    VkShaderModuleCreateInfo si{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};si.codeSize=sizeof(atlas_vector_shader);si.pCode=atlas_vector_shader;VkShaderModule module;
 diff -ru a/compact/vector_shader.h b/compact/vector_shader.h
---- a/compact/vector_shader.h	2026-12-28 16:14:23.831475200 -0500
-+++ b/compact/vector_shader.h	2026-12-28 19:48:34.912154300 -0500
+--- a/compact/vector_shader.h	2026-12-28 20:43:33.365334500 -0500
++++ b/compact/vector_shader.h	2026-12-28 20:43:54.817437100 -0500
 @@ -1 +1,2 @@
 -static const uint32_t atlas_vector_shader[] = {119734787,65536,851979,286,0,131089,1,393227,1,1280527431,1685353262,808793134,0,196622,0,1,720911,0,4,1852399981,0,11,40,45,46,135,280,196611,2,450,655364,1197427783,1279741775,1885560645,1953718128,1600482425,1701734764,1919509599,1769235301,25974,524292,1197427783,1279741775,1852399429,1685417059,1768185701,1952671090,6649449,262149,4,1852399981,0,327685,9,1785688688,1702126437,100,327685,11,1769172848,1852795252,0,327685,14,1936617283,1953390964,115,327686,14,0,2003134838,0,327686,14,1,1635017060,0,327686,14,2,1852399984,116,327686,14,3,1634886000,29549,196613,16,112,327685,40,1131705711,1970236527,114,262149,45,1433695599,86,327685,46,1769502049,1918986604,121,262149,55,1819438967,100,262149,66,1634693730,100,262149,90,1701734758,0,262149,100,1767993959,110,327685,133,1953720676,1701015137,0,262149,135,1869377379,29301,262149,166,1752198241,97,196613,208,116,262149,233,1684105331,101,393221,278,1348430951,1700164197,2019914866,0,393222,278,0,1348430951,1953067887,7237481,458758,278,1,1348430951,1953393007,1702521171,0,458758,278,2,1130327143,1148217708,1635021673,6644590,458758,278,3,1130327143,1147956341,1635021673,6644590,196613,280,0,262215,11,30,0,196679,14,2,327752,14,0,35,0,327752,14,1,35,16,327752,14,2,35,32,327752,14,3,35,48,262215,40,30,0,262215,45,30,1,262215,46,30,1,262215,135,30,2,196679,278,2,327752,278,0,11,0,327752,278,1,11,1,327752,278,2,11,3,327752,278,3,11,4,131091,2,196641,3,2,196630,6,32,262167,7,6,2,262176,8,7,7,262176,10,1,7,262203,10,11,1,262167,13,6,4,393246,14,13,13,13,13,262176,15,9,14,262203,15,16,9,262165,17,32,1,262187,17,18,0,262176,19,9,13,262187,17,28,1,262165,29,32,0,262187,29,30,3,262176,31,9,6,262187,6,34,1080033280,131092,35,262176,39,3,13,262203,39,40,3,262187,17,41,2,262176,44,3,7,262203,44,45,3,262203,10,46,1,262187,6,51,1075838976,262187,29,56,0,262176,57,1,6,262187,29,60,1,262176,65,7,6,262187,6,69,1050589266,262187,6,73,1043878380,262187,6,80,1049918177,262187,6,84,1040522936,262187,6,92,1095751225,262187,6,93,1117550412,327724,7,94,92,93,262187,6,97,1193995916,262187,6,101,1063675494,262187,6,102,1033476506,262187,6,106,1020054733,262167,110,6,3,262187,6,123,1024416809,262187,6,129,1069547520,262176,134,1,13,262203,134,135,1,262187,6,138,1056964608,262187,17,143,3,262187,29,144,2,262187,6,150,0,327724,7,201,138,138,262187,6,220,1008981770,262187,6,228,1065353216,262187,6,231,1060655596,262187,6,234,1122762752,262187,6,235,1123024896,262187,6,243,1082130432,262187,6,244,1073741824,393260,110,245,243,244,150,262187,6,247,1132396544,327724,7,271,150,150,327724,7,272,228,228,262172,277,6,60,393246,278,13,6,277,277,262176,279,3,278,262203,279,280,3,327734,2,4,0,3,131320,5,262203,8,9,7,262203,8,55,7,262203,65,66,7,262203,65,90,7,262203,65,100,7,262203,65,133,7,262203,65,140,7,262203,65,166,7,262203,65,172,7,262203,65,181,7,262203,65,208,7,262203,65,212,7,262203,65,233,7,262205,7,12,11,327745,19,20,16,18,262205,13,21,20,458831,7,22,21,21,0,1,327813,7,23,12,22,327745,19,24,16,18,262205,13,25,24,458831,7,26,25,25,2,3,327809,7,27,23,26,196670,9,27,393281,31,32,16,28,30,262205,6,33,32,327866,35,36,33,34,196855,38,0,262394,36,37,48,131320,37,327745,19,42,16,41,262205,13,43,42,196670,40,43,262205,7,47,46,196670,45,47,131321,38,131320,48,393281,31,49,16,28,30,262205,6,50,49,327866,35,52,50,51,196855,54,0,262394,52,53,126,131320,53,327745,57,58,11,56,262205,6,59,58,327745,57,61,11,60,262205,6,62,61,262271,6,63,62,327760,7,64,59,63,196670,55,64,327745,65,67,55,56,262205,6,68,67,327813,6,70,68,69,327745,65,71,55,60,262205,6,72,71,327813,6,74,72,73,393228,6,75,1,13,74,327809,6,76,70,75,393228,6,77,1,13,76,327745,65,78,55,60,262205,6,79,78,327813,6,81,79,80,327745,65,82,55,56,262205,6,83,82,327813,6,85,83,84,393228,6,86,1,13,85,327809,6,87,81,86,393228,6,88,1,13,87,327813,6,89,77,88,196670,66,89,262205,7,91,55,327828,6,95,91,94,393228,6,96,1,13,95,327813,6,98,96,97,393228,6,99,1,10,98,196670,90,99,262205,6,103,66,327813,6,104,102,103,327809,6,105,101,104,262205,6,107,90,327813,6,108,106,107,327809,6,109,105,108,196670,100,109,327745,19,111,16,41,262205,13,112,111,524367,110,113,112,112,0,1,2,262205,6,114,100,327822,110,115,113,114,393281,31,116,16,41,30,262205,6,117,116,327761,6,118,115,0,327761,6,119,115,1,327761,6,120,115,2,458832,13,121,118,119,120,117,196670,40,121,262205,7,122,55,327822,7,124,122,123,393228,7,125,1,10,124,196670,45,125,131321,54,131320,126,393281,31,127,16,28,30,262205,6,128,127,327866,35,130,128,129,196855,132,0,262394,130,131,202,131320,131,327745,57,136,135,30,262205,6,137,136,327864,35,139,137,138,196855,142,0,262394,139,141,149,131320,141,393281,31,145,16,143,144,262205,6,146,145,327813,6,147,146,138,327809,6,148,147,138,196670,140,148,131321,142,131320,149,393281,31,151,16,143,144,262205,6,152,151,327813,6,153,152,138,327811,6,154,153,138,458764,6,155,1,40,150,154,196670,140,155,131321,142,131320,142,262205,6,156,140,196670,133,156,262205,7,157,46,327745,19,158,16,143,262205,13,159,158,458831,7,160,159,159,0,1,327813,7,161,157,160,262205,6,162,133,327822,7,163,161,162,262205,7,164,9,327809,7,165,164,163,196670,9,165,393281,31,167,16,41,30,262205,6,168,167,393281,31,169,16,143,30,262205,6,170,169,327866,35,171,170,129,196855,174,0,262394,171,173,177,131320,173,327745,57,175,135,60,262205,6,176,175,196670,172,176,131321,174,131320,177,393281,31,178,16,143,30,262205,6,179,178,327866,35,180,179,138,196855,183,0,262394,180,182,186,131320,182,327745,57,184,135,56,262205,6,185,184,196670,181,185,131321,183,131320,186,196670,181,150,131321,183,131320,183,262205,6,187,181,196670,172,187,131321,174,131320,174,262205,6,188,172,327809,6,189,168,188,196670,166,189,327745,19,190,16,41,262205,13,191,190,524367,110,192,191,191,0,1,2,262205,6,193,166,327745,57,194,135,30,262205,6,195,194,327813,6,196,193,195,327761,6,197,192,0,327761,6,198,192,1,327761,6,199,192,2,458832,13,200,197,198,199,196,196670,40,200,196670,45,201,131321,132,131320,202,393281,31,203,16,28,30,262205,6,204,203,327866,35,205,204,138,196855,207,0,262394,205,206,274,131320,206,393281,31,209,16,41,30,262205,6,210,209,327866,35,211,210,138,196855,214,0,262394,211,213,230,131320,213,327745,57,215,46,56,262205,6,216,215,393281,31,217,16,41,56,262205,6,218,217,327811,6,219,216,218,393281,31,221,16,41,60,262205,6,222,221,393281,31,223,16,41,56,262205,6,224,223,327811,6,225,222,224,458764,6,226,1,40,220,225,327816,6,227,219,226,524300,6,229,1,43,227,150,228,196670,212,229,131321,214,131320,230,196670,212,231,131321,214,131320,214,262205,6,232,212,196670,208,232,262205,6,236,208,327813,6,237,235,236,262254,17,238,237,262255,6,239,238,327809,6,240,234,239,196670,233,240,262205,6,241,233,393296,110,242,241,241,241,327809,110,246,242,245,393296,110,248,247,247,247,327816,110,249,246,248,393281,31,250,16,41,144,262205,6,251,250,327761,6,252,249,0,327761,6,253,249,1,327761,6,254,249,2,458832,13,255,252,253,254,251,196670,40,255,327745,57,256,11,56,262205,6,257,256,327745,57,258,11,60,262205,6,259,258,262271,6,260,259,327760,7,261,257,260,327745,19,262,16,28,262205,13,263,262,458831,7,264,263,263,0,1,327811,7,265,261,264,393281,31,266,16,28,144,262205,6,267,266,327760,7,268,267,267,327816,7,269,265,268,327809,7,270,201,269,524300,7,273,1,43,270,271,272,196670,45,273,131321,207,131320,274,327745,19,275,16,41,262205,13,276,275,196670,40,276,196670,45,201,131321,207,131320,207,131321,132,131320,132,131321,54,131320,54,131321,38,131320,38,262205,7,281,9,327761,6,282,281,0,327761,6,283,281,1,458832,13,284,282,283,150,228,327745,39,285,280,18,196670,285,284,65789,65592};
 +// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (matches the changed vector.vert, edited by hand). See build/CHANGES.txt.
-+static const uint32_t atlas_vector_shader[] = {119734787,65536,851979,297,0,131089,1,393227,1,1280527431,1685353262,808793134,0,196622,0,1,720911,0,4,1852399981,0,11,40,45,46,135,280,196611,2,450,655364,1197427783,1279741775,1885560645,1953718128,1600482425,1701734764,1919509599,1769235301,25974,524292,1197427783,1279741775,1852399429,1685417059,1768185701,1952671090,6649449,262149,4,1852399981,0,327685,9,1785688688,1702126437,100,327685,11,1769172848,1852795252,0,327685,14,1936617283,1953390964,115,327686,14,0,2003134838,0,327686,14,1,1635017060,0,327686,14,2,1852399984,116,327686,14,3,1634886000,29549,196613,16,112,327685,40,1131705711,1970236527,114,262149,45,1433695599,86,327685,46,1769502049,1918986604,121,262149,55,1819438967,100,262149,66,1634693730,100,262149,90,1701734758,0,262149,100,1767993959,110,327685,133,1953720676,1701015137,0,262149,135,1869377379,29301,262149,166,1752198241,97,196613,208,116,262149,233,1684105331,101,393221,278,1348430951,1700164197,2019914866,0,393222,278,0,1348430951,1953067887,7237481,458758,278,1,1348430951,1953393007,1702521171,0,458758,278,2,1130327143,1148217708,1635021673,6644590,458758,278,3,1130327143,1147956341,1635021673,6644590,196613,280,0,262215,11,30,0,196679,14,2,327752,14,0,35,0,327752,14,1,35,16,327752,14,2,35,32,327752,14,3,35,48,327752,14,4,35,64,262215,40,30,0,262215,45,30,1,262215,46,30,1,262215,135,30,2,196679,278,2,327752,278,0,11,0,327752,278,1,11,1,327752,278,2,11,3,327752,278,3,11,4,131091,2,196641,3,2,196630,6,32,262167,7,6,2,262176,8,7,7,262176,10,1,7,262203,10,11,1,262167,13,6,4,458782,14,13,13,13,13,13,262176,15,9,14,262203,15,16,9,262165,17,32,1,262187,17,18,0,262176,19,9,13,262187,17,28,1,262165,29,32,0,262187,29,30,3,262176,31,9,6,262187,6,34,1080033280,131092,35,262176,39,3,13,262203,39,40,3,262187,17,41,2,262176,44,3,7,262203,44,45,3,262203,10,46,1,262187,6,51,1075838976,262187,29,56,0,262176,57,1,6,262187,29,60,1,262176,65,7,6,262187,6,69,1050589266,262187,6,73,1043878380,262187,6,80,1049918177,262187,6,84,1040522936,262187,6,92,1095751225,262187,6,93,1117550412,327724,7,94,92,93,262187,6,97,1193995916,262187,6,101,1063675494,262187,6,102,1033476506,262187,6,106,1020054733,262167,110,6,3,262187,6,123,1024416809,262187,6,129,1069547520,262176,134,1,13,262203,134,135,1,262187,6,138,1056964608,262187,17,143,3,262187,17,286,4,262187,29,144,2,262187,6,150,0,327724,7,201,138,138,262187,6,220,1008981770,262187,6,228,1065353216,262187,6,231,1060655596,262187,6,234,1122762752,262187,6,235,1123024896,262187,6,243,1082130432,262187,6,244,1073741824,393260,110,245,243,244,150,262187,6,247,1132396544,327724,7,271,150,150,327724,7,272,228,228,262172,277,6,60,393246,278,13,6,277,277,262176,279,3,278,262203,279,280,3,327734,2,4,0,3,131320,5,262203,8,9,7,262203,8,55,7,262203,65,66,7,262203,65,90,7,262203,65,100,7,262203,65,133,7,262203,65,140,7,262203,65,166,7,262203,65,172,7,262203,65,181,7,262203,65,208,7,262203,65,212,7,262203,65,233,7,262205,7,12,11,327745,19,287,16,286,262205,13,288,287,458831,7,289,288,288,0,1,327828,6,290,12,289,458831,7,291,288,288,2,3,327828,6,292,12,291,327760,7,293,290,292,327745,19,20,16,18,262205,13,21,20,458831,7,22,21,21,0,1,327813,7,23,293,22,327745,19,24,16,18,262205,13,25,24,458831,7,26,25,25,2,3,327809,7,27,23,26,196670,9,27,393281,31,32,16,28,30,262205,6,33,32,327866,35,36,33,34,196855,38,0,262394,36,37,48,131320,37,327745,19,42,16,41,262205,13,43,42,196670,40,43,262205,7,47,46,196670,45,47,131321,38,131320,48,393281,31,49,16,28,30,262205,6,50,49,327866,35,52,50,51,196855,54,0,262394,52,53,126,131320,53,327745,57,58,11,56,262205,6,59,58,327745,57,61,11,60,262205,6,62,61,262271,6,63,62,327760,7,64,59,63,196670,55,64,327745,65,67,55,56,262205,6,68,67,327813,6,70,68,69,327745,65,71,55,60,262205,6,72,71,327813,6,74,72,73,393228,6,75,1,13,74,327809,6,76,70,75,393228,6,77,1,13,76,327745,65,78,55,60,262205,6,79,78,327813,6,81,79,80,327745,65,82,55,56,262205,6,83,82,327813,6,85,83,84,393228,6,86,1,13,85,327809,6,87,81,86,393228,6,88,1,13,87,327813,6,89,77,88,196670,66,89,262205,7,91,55,327828,6,95,91,94,393228,6,96,1,13,95,327813,6,98,96,97,393228,6,99,1,10,98,196670,90,99,262205,6,103,66,327813,6,104,102,103,327809,6,105,101,104,262205,6,107,90,327813,6,108,106,107,327809,6,109,105,108,196670,100,109,327745,19,111,16,41,262205,13,112,111,524367,110,113,112,112,0,1,2,262205,6,114,100,327822,110,115,113,114,393281,31,116,16,41,30,262205,6,117,116,327761,6,118,115,0,327761,6,119,115,1,327761,6,120,115,2,458832,13,121,118,119,120,117,196670,40,121,262205,7,122,55,327822,7,124,122,123,393228,7,125,1,10,124,196670,45,125,131321,54,131320,126,393281,31,127,16,28,30,262205,6,128,127,327866,35,130,128,129,196855,132,0,262394,130,131,202,131320,131,327745,57,136,135,30,262205,6,137,136,327864,35,139,137,138,196855,142,0,262394,139,141,149,131320,141,393281,31,145,16,143,144,262205,6,146,145,327813,6,147,146,138,327809,6,148,147,138,196670,140,148,131321,142,131320,149,393281,31,151,16,143,144,262205,6,152,151,327813,6,153,152,138,327811,6,154,153,138,458764,6,155,1,40,150,154,196670,140,155,131321,142,131320,142,262205,6,156,140,196670,133,156,262205,7,157,46,327828,6,294,157,289,327828,6,295,157,291,327760,7,296,294,295,327745,19,158,16,143,262205,13,159,158,458831,7,160,159,159,0,1,327813,7,161,296,160,262205,6,162,133,327822,7,163,161,162,262205,7,164,9,327809,7,165,164,163,196670,9,165,393281,31,167,16,41,30,262205,6,168,167,393281,31,169,16,143,30,262205,6,170,169,327866,35,171,170,129,196855,174,0,262394,171,173,177,131320,173,327745,57,175,135,60,262205,6,176,175,196670,172,176,131321,174,131320,177,393281,31,178,16,143,30,262205,6,179,178,327866,35,180,179,138,196855,183,0,262394,180,182,186,131320,182,327745,57,184,135,56,262205,6,185,184,196670,181,185,131321,183,131320,186,196670,181,150,131321,183,131320,183,262205,6,187,181,196670,172,187,131321,174,131320,174,262205,6,188,172,327809,6,189,168,188,196670,166,189,327745,19,190,16,41,262205,13,191,190,524367,110,192,191,191,0,1,2,262205,6,193,166,327745,57,194,135,30,262205,6,195,194,327813,6,196,193,195,327761,6,197,192,0,327761,6,198,192,1,327761,6,199,192,2,458832,13,200,197,198,199,196,196670,40,200,196670,45,201,131321,132,131320,202,393281,31,203,16,28,30,262205,6,204,203,327866,35,205,204,138,196855,207,0,262394,205,206,274,131320,206,393281,31,209,16,41,30,262205,6,210,209,327866,35,211,210,138,196855,214,0,262394,211,213,230,131320,213,327745,57,215,46,56,262205,6,216,215,393281,31,217,16,41,56,262205,6,218,217,327811,6,219,216,218,393281,31,221,16,41,60,262205,6,222,221,393281,31,223,16,41,56,262205,6,224,223,327811,6,225,222,224,458764,6,226,1,40,220,225,327816,6,227,219,226,524300,6,229,1,43,227,150,228,196670,212,229,131321,214,131320,230,196670,212,231,131321,214,131320,214,262205,6,232,212,196670,208,232,262205,6,236,208,327813,6,237,235,236,262254,17,238,237,262255,6,239,238,327809,6,240,234,239,196670,233,240,262205,6,241,233,393296,110,242,241,241,241,327809,110,246,242,245,393296,110,248,247,247,247,327816,110,249,246,248,393281,31,250,16,41,144,262205,6,251,250,327761,6,252,249,0,327761,6,253,249,1,327761,6,254,249,2,458832,13,255,252,253,254,251,196670,40,255,327745,57,256,11,56,262205,6,257,256,327745,57,258,11,60,262205,6,259,258,262271,6,260,259,327760,7,261,257,260,327745,19,262,16,28,262205,13,263,262,458831,7,264,263,263,0,1,327811,7,265,261,264,393281,31,266,16,28,144,262205,6,267,266,327760,7,268,267,267,327816,7,269,265,268,327809,7,270,201,269,524300,7,273,1,43,270,271,272,196670,45,273,131321,207,131320,274,327745,19,275,16,41,262205,13,276,275,196670,40,276,196670,45,201,131321,207,131320,207,131321,132,131320,132,131321,54,131320,54,131321,38,131320,38,262205,7,281,9,327761,6,282,281,0,327761,6,283,281,1,458832,13,284,282,283,150,228,327745,39,285,280,18,196670,285,284,65789,65592};
++static const uint32_t atlas_vector_shader[] = {119734787,65536,851979,322,0,131089,1,393227,1,1280527431,1685353262,808793134,0,196622,0,1,720911,0,4,1852399981,0,11,40,45,46,135,280,196611,2,450,655364,1197427783,1279741775,1885560645,1953718128,1600482425,1701734764,1919509599,1769235301,25974,524292,1197427783,1279741775,1852399429,1685417059,1768185701,1952671090,6649449,262149,4,1852399981,0,327685,9,1785688688,1702126437,100,327685,11,1769172848,1852795252,0,327685,14,1936617283,1953390964,115,327686,14,0,2003134838,0,327686,14,1,1635017060,0,327686,14,2,1852399984,116,327686,14,3,1634886000,29549,196613,16,112,327685,40,1131705711,1970236527,114,262149,45,1433695599,86,327685,46,1769502049,1918986604,121,327685,133,1953720676,1701015137,0,262149,135,1869377379,29301,262149,166,1752198241,97,196613,208,116,262149,233,1684105331,101,393221,278,1348430951,1700164197,2019914866,0,393222,278,0,1348430951,1953067887,7237481,458758,278,1,1348430951,1953393007,1702521171,0,458758,278,2,1130327143,1148217708,1635021673,6644590,458758,278,3,1130327143,1147956341,1635021673,6644590,196613,280,0,262215,11,30,0,196679,14,2,327752,14,0,35,0,327752,14,1,35,16,327752,14,2,35,32,327752,14,3,35,48,327752,14,4,35,64,262215,40,30,0,262215,45,30,1,262215,46,30,1,262215,135,30,2,196679,278,2,327752,278,0,11,0,327752,278,1,11,1,327752,278,2,11,3,327752,278,3,11,4,131091,2,196641,3,2,196630,6,32,262167,7,6,2,262176,8,7,7,262176,10,1,7,262203,10,11,1,262167,13,6,4,458782,14,13,13,13,13,13,262176,15,9,14,262203,15,16,9,262165,17,32,1,262187,17,18,0,262176,19,9,13,262187,17,28,1,262165,29,32,0,262187,29,30,3,262176,31,9,6,262187,6,34,1080033280,131092,35,262176,39,3,13,262203,39,40,3,262187,17,41,2,262176,44,3,7,262203,44,45,3,262203,10,46,1,262187,6,51,1075838976,262187,29,56,0,262176,57,1,6,262187,29,60,1,262176,65,7,6,262187,6,69,1050589266,262187,6,73,1043878380,262187,6,80,1049918177,262187,6,84,1040522936,262187,6,92,1095751225,262187,6,93,1117550412,327724,7,94,92,93,262187,6,97,1193995916,262187,6,101,1063675494,262187,6,102,1033476506,262187,6,106,1020054733,262167,110,6,3,262187,6,123,1024416809,262187,6,129,1069547520,262176,134,1,13,262203,134,135,1,262187,6,138,1056964608,262187,17,143,3,262187,17,286,4,262187,29,144,2,262187,6,150,0,327724,7,201,138,138,262187,6,220,1008981770,262187,6,228,1065353216,262187,6,231,1060655596,262187,6,234,1122762752,262187,6,235,1123024896,262187,6,243,1082130432,262187,6,244,1073741824,393260,110,245,243,244,150,262187,6,247,1132396544,327724,7,271,150,150,327724,7,272,228,228,262172,277,6,60,393246,278,13,6,277,277,262176,279,3,278,262203,279,280,3,327734,2,4,0,3,131320,5,262203,8,9,7,262203,65,133,7,262203,65,140,7,262203,65,166,7,262203,65,172,7,262203,65,181,7,262203,65,208,7,262203,65,212,7,262203,65,233,7,262205,7,12,11,327745,19,287,16,286,262205,13,288,287,458831,7,289,288,288,0,1,327828,6,290,12,289,458831,7,291,288,288,2,3,327828,6,292,12,291,327760,7,293,290,292,327745,19,20,16,18,262205,13,21,20,458831,7,22,21,21,0,1,327813,7,23,293,22,327745,19,24,16,18,262205,13,25,24,458831,7,26,25,25,2,3,327809,7,27,23,26,196670,9,27,393281,31,32,16,28,30,262205,6,33,32,327866,35,36,33,34,196855,38,0,262394,36,37,48,131320,37,327745,19,42,16,41,262205,13,43,42,196670,40,43,262205,7,47,46,196670,45,47,131321,38,131320,48,393281,31,49,16,28,30,262205,6,50,49,327866,35,52,50,51,196855,54,0,262394,52,53,126,131320,53,327745,57,297,135,30,262205,6,298,297,327864,35,299,298,220,393281,31,300,16,143,144,262205,6,301,300,327813,6,302,301,138,327809,6,303,302,138,327811,6,304,302,138,458764,6,305,1,40,150,304,393385,6,306,299,303,305,262205,7,307,46,327828,6,308,307,289,327828,6,309,307,291,327760,7,310,308,309,327745,19,311,16,143,262205,13,312,311,458831,7,313,312,312,0,1,327813,7,314,310,313,327822,7,315,314,306,262205,7,316,9,327809,7,317,316,315,196670,9,317,262205,13,318,135,327745,19,319,16,41,262205,13,320,319,327813,13,321,318,320,196670,40,321,196670,45,201,131321,54,131320,126,393281,31,127,16,28,30,262205,6,128,127,327866,35,130,128,129,196855,132,0,262394,130,131,202,131320,131,327745,57,136,135,30,262205,6,137,136,327864,35,139,137,138,196855,142,0,262394,139,141,149,131320,141,393281,31,145,16,143,144,262205,6,146,145,327813,6,147,146,138,327809,6,148,147,138,196670,140,148,131321,142,131320,149,393281,31,151,16,143,144,262205,6,152,151,327813,6,153,152,138,327811,6,154,153,138,458764,6,155,1,40,150,154,196670,140,155,131321,142,131320,142,262205,6,156,140,196670,133,156,262205,7,157,46,327828,6,294,157,289,327828,6,295,157,291,327760,7,296,294,295,327745,19,158,16,143,262205,13,159,158,458831,7,160,159,159,0,1,327813,7,161,296,160,262205,6,162,133,327822,7,163,161,162,262205,7,164,9,327809,7,165,164,163,196670,9,165,393281,31,167,16,41,30,262205,6,168,167,393281,31,169,16,143,30,262205,6,170,169,327866,35,171,170,129,196855,174,0,262394,171,173,177,131320,173,327745,57,175,135,60,262205,6,176,175,196670,172,176,131321,174,131320,177,393281,31,178,16,143,30,262205,6,179,178,327866,35,180,179,138,196855,183,0,262394,180,182,186,131320,182,327745,57,184,135,56,262205,6,185,184,196670,181,185,131321,183,131320,186,196670,181,150,131321,183,131320,183,262205,6,187,181,196670,172,187,131321,174,131320,174,262205,6,188,172,327809,6,189,168,188,196670,166,189,327745,19,190,16,41,262205,13,191,190,524367,110,192,191,191,0,1,2,262205,6,193,166,327745,57,194,135,30,262205,6,195,194,327813,6,196,193,195,327761,6,197,192,0,327761,6,198,192,1,327761,6,199,192,2,458832,13,200,197,198,199,196,196670,40,200,196670,45,201,131321,132,131320,202,393281,31,203,16,28,30,262205,6,204,203,327866,35,205,204,138,196855,207,0,262394,205,206,274,131320,206,393281,31,209,16,41,30,262205,6,210,209,327866,35,211,210,138,196855,214,0,262394,211,213,230,131320,213,327745,57,215,46,56,262205,6,216,215,393281,31,217,16,41,56,262205,6,218,217,327811,6,219,216,218,393281,31,221,16,41,60,262205,6,222,221,393281,31,223,16,41,56,262205,6,224,223,327811,6,225,222,224,458764,6,226,1,40,220,225,327816,6,227,219,226,524300,6,229,1,43,227,150,228,196670,212,229,131321,214,131320,230,196670,212,231,131321,214,131320,214,262205,6,232,212,196670,208,232,262205,6,236,208,327813,6,237,235,236,262254,17,238,237,262255,6,239,238,327809,6,240,234,239,196670,233,240,262205,6,241,233,393296,110,242,241,241,241,327809,110,246,242,245,393296,110,248,247,247,247,327816,110,249,246,248,393281,31,250,16,41,144,262205,6,251,250,327761,6,252,249,0,327761,6,253,249,1,327761,6,254,249,2,458832,13,255,252,253,254,251,196670,40,255,327745,57,256,11,56,262205,6,257,256,327745,57,258,11,60,262205,6,259,258,262271,6,260,259,327760,7,261,257,260,327745,19,262,16,28,262205,13,263,262,458831,7,264,263,263,0,1,327811,7,265,261,264,393281,31,266,16,28,144,262205,6,267,266,327760,7,268,267,267,327816,7,269,265,268,327809,7,270,201,269,524300,7,273,1,43,270,271,272,196670,45,273,131321,207,131320,274,327745,19,275,16,41,262205,13,276,275,196670,40,276,196670,45,201,131321,207,131320,207,131321,132,131320,132,131321,54,131320,54,131321,38,131320,38,262205,7,281,9,327761,6,282,281,0,327761,6,283,281,1,458832,13,284,282,283,150,228,327745,39,285,280,18,196670,285,284,65789,65592};
 diff -ru a/native/gpu/shim/bbport_map_static.h b/native/gpu/shim/bbport_map_static.h
---- a/native/gpu/shim/bbport_map_static.h	2026-12-28 16:14:23.843470700 -0500
-+++ b/native/gpu/shim/bbport_map_static.h	2026-12-28 19:48:34.967671300 -0500
+--- a/native/gpu/shim/bbport_map_static.h	2026-12-28 20:43:33.508443200 -0500
++++ b/native/gpu/shim/bbport_map_static.h	2026-12-28 20:43:54.830438300 -0500
 @@ -1,4 +1,5 @@
  // SPDX-License-Identifier: GPL-2.0-or-later
 +// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (turning view). See build/CHANGES.txt.

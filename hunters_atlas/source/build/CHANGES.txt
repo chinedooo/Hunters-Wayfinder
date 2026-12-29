@@ -1,7 +1,7 @@
 Hunter's Atlas for Lantern Engine, 2026-12-28. GPL-2.0-or-later. Written with an AI (Claude, by Anthropic).
 
 compact, atlas2 and native are MikeTat1988's files from https://github.com/MikeTat1988/HuntersAtlas (folder "source", taken in December 2026).
-Seven of them were changed, and each says so at its top. turning-view.patch holds every change: "patch -R -p1" in the source folder gives
+Eight of them were changed, and each says so at its top. turning-view.patch holds every change: "patch -R -p1" in the source folder gives
 his files back. The folder lantern is new; build holds what is needed to build it.
 
 Changes to the map
@@ -12,21 +12,27 @@ Changes to the map
 - Cursor: the left stick now moves the cursor without lamp travel too. It shows once the stick is used and goes away with Recenter. Pushed against the
   edge it moves the map, and zooming keeps what is under it in place. The nearest pickup, lamp, ladder, gate or NPC gets a ring and a card with
   its name, for the mouse too; these were plain tooltips, and with a controller only pickups and lamps had one. Without lamp travel, lamps show just their name.
-- Level control: left and right on the D-pad or the arrow keys move along the passage view buttons and start again after the last one. The buttons are now in the
-  order Auto, Lower, Upper (they were Auto, Upper, Lower). The map key says so.
+- Levels: each area now has two to five levels, each with its own flat colour, instead of a lower and an upper passage view. Left and right on the D-pad
+  or the arrow keys, or a click in the map key, step through Auto, 1 (the lowest), 2 and so on, and start again after the last one. Auto brings the level the
+  hunter stands on to the front. A chosen level is shown at full colour and the others are dimmed. Marks on a floor hidden below another are left out.
+  Changing area goes back to Auto. (illustrated_draw.h, map_vector.cpp, illustrated_legend.h)
+- Floors, edges, steps and shadows get their colours from the map files now (vector.vert, vector_shader.h). The parchment, forest and town textures are
+  no longer used on the floors, so forest-atlas.bbra and urban-atlas.bbra are not included.
 - Moving the map with the right stick: about three times as fast at 1440p, and the same share of the screen at every size. A slight push is still slow.
 - An area name that is too long for its line is now shrunk to fit and centred (Byrgenwerth).
 - Closing the game while an area was still loading left it running unseen, for ever. The loading jobs are now never waited for at the very end.
 
 Changes to the map files (maps-baked, from Hunters-Atlas-3.1-Lantern.zip)
-- navigation.a3z of all 16 areas was rebuilt. Floor the hunter cannot reach was taken out: treetops, roofs, water far below, planes outside the
-  walls. What counts as reachable was worked out from the game's own path data (.nva, .nvmhktbnd), its solid ground, and where its lamps,
-  pickups, ladders, gates, characters and enemies stand; doubtful places were looked at one by one and kept if unsure. Cracks, notches and
-  small holes were closed, and the outlines smoothed. Every lamp, pickup, ladder, gate and character still stands on drawn floor.
-  One ledge in Cainhurst that has a pickup was added. Crossings with less than two metres of headroom are no longer shown as separate levels.
+- navigation.a3z of all 16 areas was drawn anew in a new format (schema 2). The look is modelled on the "Bloodborne World Map" by Filipe Ramos
+  (u/Dibilowas): flat area colours, straight walls, lighter floors higher up. Nothing was copied from that picture except the choice of colours; all shapes
+  come from the game's own data.
+  Floor the hunter cannot reach was taken out: treetops, roofs, water far below, planes outside the walls. What counts as reachable was worked out from the
+  game's own path data (.nva, .nvmhktbnd), its solid ground, and where its lamps, pickups, ladders, gates, characters and enemies stand.
+  Straight walls are straight with sharp corners; natural edges and round rooms keep their curves. Floors of about the same height were joined into two to
+  five levels. Stairs and ramps have lines across. Every lamp, pickup, ladder, gate, character and enemy that stood on the floor before still does.
 - base.a3z keeps only the height of each level, and the hatch files were left out: maps with illustrated floors never draw them.
 - The checksums (manifest.json, atlas2-index.json) were renewed; the one of the index is in lantern.cpp.
-- The files in maps and art are unchanged. art\native-font.ttf is not included: the font is read from your copy of the game.
+- The files in maps are unchanged, and so are the pictures left in art. art\native-font.ttf is not included: the font is read from your copy of the game.
 
 New in the folder lantern
 - lantern.cpp: a ReShade add-on that runs the map in Lantern Engine. It reads the game the way runtime_map.c, runtime_atlas_state.c and

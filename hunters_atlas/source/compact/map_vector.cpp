@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (turning view; loading jobs are never waited for at exit). See build/CHANGES.txt.
+// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (turning view; coloured levels; loading jobs are never waited for at exit). See build/CHANGES.txt.
 // Compiled vector renderer. Only bounded file decoding runs on one worker.
 // World geometry and stroke extrusion are prepared offline and uploaded once.
 #include "bbport_map_static.h"
@@ -12,6 +12,7 @@
 #include <cstring>
 #include <chrono>
 #include <cstdlib>
+namespace BbMapStatic {int ChosenLevel();}
 extern "C" bool BbAtlasVectorBackend(VkDevice*,VkPhysicalDevice*,VkDescriptorSet*,VkPipelineLayout*,VkPipeline*);
 namespace BbMapStatic {namespace {
 using namespace Atlas2;using Clock=std::chrono::steady_clock;
@@ -30,7 +31,7 @@ auto& area_job=*new std::future<std::shared_ptr<Area>>;auto& hatch_job=*new std:
 std::string requested,area_target,failed,error;int hatch_requested=-1,previous=-1,manual=-1,mode=0,last_lod=5;
 bool prior_valid=false;float last_x=0,last_z=0;uint64_t serial=0,requests=0,failures=0,uploads=0;double submit_ms=0,callback_ms=0;
 VkDevice device{};VkPhysicalDevice physical{};VkDescriptorSet sampler{};VkPipeline pipeline{};VkPipelineLayout layout{};GpuBuffer base_gpu,hatch_gpu,illustrated_gpu;
-std::unique_ptr<ImTextureData> parchment,white,forest,urban;
+std::unique_ptr<ImTextureData> parchment,white;
 int draw_calls=0,active_layer=-1;struct Frame {ImVec2 center,extent;float x,z,zoom,scale,opacity;bool shading,fog;std::vector<bool> flags;float turn=0;} frame;
 bool Busy(){return area_job.valid()||hatch_job.valid();}
 template<class T>bool Ready(std::future<T>& job){return job.valid()&&job.wait_for(std::chrono::seconds(0))==std::future_status::ready;}
@@ -51,13 +52,10 @@ void Free(GpuBuffer& b){if(!device)return;if(b.vertices)vkDestroyBuffer(device,b
 void UploadOne(VkBuffer& buffer,VkDeviceMemory& memory,const std::vector<unsigned char>& bytes,VkBufferUsageFlags usage){if(bytes.empty())return;VkBufferCreateInfo ci{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};ci.size=bytes.size();ci.usage=usage;Check(vkCreateBuffer(device,&ci,nullptr,&buffer));VkMemoryRequirements req;vkGetBufferMemoryRequirements(device,buffer,&req);VkMemoryAllocateInfo ai{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};ai.allocationSize=req.size;ai.memoryTypeIndex=Memory(req.memoryTypeBits);Check(vkAllocateMemory(device,&ai,nullptr,&memory));Check(vkBindBufferMemory(device,buffer,memory,0));void* data;Check(vkMapMemory(device,memory,0,bytes.size(),0,&data));std::memcpy(data,bytes.data(),bytes.size());vkUnmapMemory(device,memory);}
 void Upload(GpuBuffer& target,const Buffers& source,uint64_t id){if(target.serial==id)return;GpuBuffer next;try{UploadOne(next.vertices,next.vm,source.vertices,VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);UploadOne(next.indices,next.im,source.indices,VK_BUFFER_USAGE_INDEX_BUFFER_BIT);next.serial=id;next.bytes=source.vertices.size()+source.indices.size();if(target.vertices||target.indices)Check(vkDeviceWaitIdle(device));Free(target);target=next;++uploads;}catch(...){Free(next);throw;}}
 void Textures(){if(white)return;auto make=[](int w,int h){auto t=std::make_unique<ImTextureData>();t->Create(ImTextureFormat_RGBA32,w,h);t->UseColors=true;static int unique=4000000;t->UniqueID=unique++;return t;};auto art=std::getenv("BB_MAP_ART_DIR");if(!art)throw std::runtime_error("compiled map art directory");auto b=Read(fs::path(art)/"parchment.bbra",64*1024*1024+12);if(b.size()<12||std::memcmp(b.data(),"BBRA",4))throw std::runtime_error("compiled map parchment");int w=U32(b.data()+4),h=U32(b.data()+8);if(w<1||h<1||w>4096||h>4096||b.size()!=12+size_t(w)*h*4)throw std::runtime_error("compiled map texture bounds");auto p=make(w,h);std::memcpy(p->GetPixels(),b.data()+12,b.size()-12);auto blank=make(2,2);std::memset(blank->GetPixels(),255,16);ImGui::RegisterUserTexture(p.get());ImGui::RegisterUserTexture(blank.get());parchment=std::move(p);white=std::move(blank);
- for(auto item:{std::pair{"forest-atlas.bbra",&forest},std::pair{"urban-atlas.bbra",&urban}}){
-  auto data=Read(fs::path(art)/item.first,64*1024*1024+12);if(data.size()<12||std::memcmp(data.data(),"BBRA",4))throw std::runtime_error("illustrated texture");int w=U32(data.data()+4),h=U32(data.data()+8);if(w<1||h<1||w>4096||h>4096||data.size()!=12+size_t(w)*h*4)throw std::runtime_error("illustrated texture bounds");auto t=make(w,h);std::memcpy(t->GetPixels(),data.data()+12,data.size()-12);ImGui::RegisterUserTexture(t.get());*item.second=std::move(t);
- }
 }
 struct Constants {float view[4],data[4],paint[4],params[4],turn[4];};
 bool Allowed(const Group& group){if(!frame.fog)return true;for(int r:group.required)if(r<0||r>=int(frame.flags.size())||!frame.flags[r])return false;return true;}
-void RenderMesh(VkCommandBuffer cmd,const Mesh& mesh,const GpuBuffer& buffer,Constants constants,int kind,std::array<float,4> paint,float width=0,int wear=0){if(!mesh.count||!buffer.vertices)return;constants.data[3]=float(kind);std::copy(paint.begin(),paint.end(),constants.paint);constants.params[2]=width;constants.params[3]=float(wear);auto texture=kind==4?forest->GetTexID():kind==5?urban->GetTexID():(kind==1||kind==3)?parchment->GetTexID():white->GetTexID();VkDescriptorSet descriptor=(VkDescriptorSet)(uintptr_t)texture;vkCmdBindDescriptorSets(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,layout,0,1,&descriptor,0,nullptr);VkDeviceSize zero=0;vkCmdBindVertexBuffers(cmd,0,1,&buffer.vertices,&zero);vkCmdBindIndexBuffer(cmd,buffer.indices,0,VK_INDEX_TYPE_UINT32);vkCmdPushConstants(cmd,layout,VK_SHADER_STAGE_VERTEX_BIT,0,sizeof(constants),&constants);if(!frame.fog){vkCmdDrawIndexed(cmd,mesh.count,1,mesh.first,int32_t(mesh.vertex),0);++draw_calls;}else for(const auto& g:mesh.groups)if(Allowed(g)){vkCmdDrawIndexed(cmd,g.count,1,mesh.first+g.first,int32_t(mesh.vertex),0);++draw_calls;}}
+void RenderMesh(VkCommandBuffer cmd,const Mesh& mesh,const GpuBuffer& buffer,Constants constants,int kind,std::array<float,4> paint,float width=0,int wear=0){if(!mesh.count||!buffer.vertices)return;constants.data[3]=float(kind);std::copy(paint.begin(),paint.end(),constants.paint);constants.params[2]=width;constants.params[3]=float(wear);auto texture=kind==1?parchment->GetTexID():white->GetTexID();VkDescriptorSet descriptor=(VkDescriptorSet)(uintptr_t)texture;vkCmdBindDescriptorSets(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,layout,0,1,&descriptor,0,nullptr);VkDeviceSize zero=0;vkCmdBindVertexBuffers(cmd,0,1,&buffer.vertices,&zero);vkCmdBindIndexBuffer(cmd,buffer.indices,0,VK_INDEX_TYPE_UINT32);vkCmdPushConstants(cmd,layout,VK_SHADER_STAGE_VERTEX_BIT,0,sizeof(constants),&constants);if(!frame.fog){vkCmdDrawIndexed(cmd,mesh.count,1,mesh.first,int32_t(mesh.vertex),0);++draw_calls;}else for(const auto& g:mesh.groups)if(Allowed(g)){vkCmdDrawIndexed(cmd,g.count,1,mesh.first+g.first,int32_t(mesh.vertex),0);++draw_calls;}}
 void Callback(const ImDrawList*,const ImDrawCmd* command){auto start=Clock::now();try{
  if(!area||active_layer<0||active_layer>=int(area->layers.size())||!parchment||parchment->Status!=ImTextureStatus_OK||white->Status!=ImTextureStatus_OK)return;
  if(!BbAtlasVectorBackend(&device,&physical,&sampler,&layout,&pipeline))throw std::runtime_error("compiled vector pipeline");auto* state=static_cast<ImGui_ImplVulkan_RenderState*>(ImGui::GetPlatformIO().Renderer_RenderState);if(!state)return;
@@ -68,24 +66,10 @@ void Callback(const ImDrawList*,const ImDrawCmd* command){auto start=Clock::now(
  Constants c{{2*frame.zoom/size.x,2*frame.zoom/size.y,2*(frame.center.x-fx*frame.zoom-pos.x)/size.x-1,2*(frame.center.y+fz*frame.zoom-pos.y)/size.y-1},{(area->bounds[0]+area->bounds[2])*.5f,(area->bounds[1]+area->bounds[3])*.5f,std::max(area->bounds[2]-area->bounds[0],area->bounds[3]-area->bounds[1]),0},{},{2/size.x,2/size.y,0,0},{tc,-ts,ts,tc}};
  if(area->illustrated){
   auto& n=*area->illustrated;Upload(illustrated_gpu,n.buffers,area->serial);auto cmd=state->CommandBuffer;draw_calls=0;
-  // The old world-width green fringe read as a heavy border at close zoom.
-  // Keep the source footprint and use a restrained screen-width warm ink edge.
-  RenderMesh(cmd,n.ground,illustrated_gpu,c,3,{.77f,.68f,.48f,1});
-  RenderMesh(cmd,n.outline,illustrated_gpu,c,2,{.30f,.25f,.18f,.92f},std::clamp(.55f*frame.scale,.55f,1.65f));
-  if(forest&&urban&&forest->Status==ImTextureStatus_OK&&urban->Status==ImTextureStatus_OK)RenderMesh(cmd,n.art,illustrated_gpu,c,n.texture=="urban-atlas.bbra"?5:4,{.88f,.90f,.85f,.95f});
-  for(size_t k=0;k<n.crossings.size();++k){const auto& p=n.crossings[k];bool lower=LowerPassage(k);
-   auto any=[&](const Mesh& m){if(!frame.fog)return m.count>0;for(const auto& g:m.groups)if(Allowed(g))return true;return false;};
-   int sheet=PassageSheet(k);
-   if(sheet>=0){
-    if(!any(p.sheets[sheet].floor)){sheet=-1;for(size_t i=0;i<p.sheets.size();++i)if(any(p.sheets[i].floor)){sheet=int(i);break;}}
-    if(sheet>=0){RenderMesh(cmd,p.sheets[sheet].edges,illustrated_gpu,c,2,{.23f,.20f,.16f,.94f},std::clamp(frame.scale,.75f,3.f));RenderMesh(cmd,p.sheets[sheet].floor,illustrated_gpu,c,3,{.80f,.71f,.51f,1});continue;}
-   }
-   if(!any(lower?p.lower:p.upper)&&any(lower?p.upper:p.lower))lower=!lower;
-   // The selected passage occludes underlying geometry only at its real footprint.
-   // A connected overlap region can contain unrelated routes: never erase it wholesale.
-   RenderMesh(cmd,lower?p.lowerEdges:p.upperEdges,illustrated_gpu,c,2,{.23f,.20f,.16f,.94f},std::clamp(frame.scale,.75f,3.f));
-   RenderMesh(cmd,lower?p.lower:p.upper,illustrated_gpu,c,3,lower?std::array<float,4>{.64f,.58f,.46f,1}:std::array<float,4>{.84f,.73f,.50f,1});
-  }
+  // Everything from low to high; then the level in front, chosen or followed. While one is chosen, the others step back.
+  const int chosen=ChosenLevel()-1,focus=chosen<0&&prior_valid?n.focus:-1;const float line=std::clamp(.3f*frame.zoom,.9f*frame.scale,1.7f*frame.scale),back=chosen<0?1.f:.40f;
+  RenderMesh(cmd,n.ground,illustrated_gpu,c,3,{back,back,back,1},line);
+  for(size_t k=0;k<n.parts.size();++k)if(chosen<0?int(k)==focus:n.parts[k].level==chosen)RenderMesh(cmd,n.parts[k].mesh,illustrated_gpu,c,3,{1,1,1,1},line);
   callback_ms=std::chrono::duration<double,std::milli>(Clock::now()-start).count();return;
  }
  auto cmd=state->CommandBuffer;const auto& active=area->layers[active_layer];float low=active.anchor,high=low;for(const auto& l:area->layers)if(std::abs(l.anchor-active.anchor)<=6){low=std::min(low,l.low);high=std::max(high,l.high);}draw_calls=0;
@@ -100,19 +84,32 @@ void Callback(const ImDrawList*,const ImDrawCmd* command){auto start=Clock::now(
 } // anonymous
 
 bool Illustrated(){return area&&bool(area->illustrated);}
+// Levels are counted from 1, the lowest; 0 is Auto.
+int LevelCount(){return Illustrated()?int(area->illustrated->levels.size()):0;}
+std::array<int,3> LevelColour(int level){return level>0&&level<=LevelCount()?area->illustrated->levels[level-1]:std::array<int,3>{128,128,128};}
+int ChosenLevel(){const char* v=std::getenv("BB_ATLAS_PASSAGE");const int level=v?std::atoi(v):0;return level>0&&level<=LevelCount()?level:0;}
+int PlayerLevel(){return Illustrated()&&prior_valid&&area->illustrated->focus>=0?area->illustrated->parts[area->illustrated->focus].level+1:0;}
+void ChooseLevel(int level){const auto value=level>0?std::to_string(level):std::string("auto");
+#ifdef _WIN32
+ _putenv_s("BB_ATLAS_PASSAGE",value.c_str());
+#else
+ setenv("BB_ATLAS_PASSAGE",value.c_str(),1);
+#endif
+}
+// A mark on a floor that lies beneath the one drawn at its spot is left out.
 bool PassageMarkerVisible(float x,float y,float z){
- if(!area||!area->illustrated)return true;auto& n=*area->illustrated;
- for(size_t k=0;k<n.overlaps.size();++k){const auto& o=n.overlaps[k];if(!PointInNavigation(o["overlap_geometry"]["triangles"],x,z))continue;
-  int sheet=PassageSheet(k);float chosen=1e9f,other=1e9f;
-  if(sheet>=0){auto& crossing=n.crossings[k];chosen=SurfaceDistance(crossing.sheets[sheet].surfaces,x,y,z);for(size_t i=0;i<crossing.sheets.size();++i)if(int(i)!=sheet)other=std::min(other,SurfaceDistance(crossing.sheets[i].surfaces,x,y,z));}
-  else{bool lower=LowerPassage(k);chosen=SurfaceDistance(o[lower?"lower_surfaces":"upper_surfaces"],x,y,z);other=SurfaceDistance(o[lower?"upper_surfaces":"lower_surfaces"],x,y,z);}
-  if(chosen<1e8f&&chosen>2.f&&other+.35f<chosen)return false;
- }return true;
+ if(!Illustrated())return true;const auto& n=*area->illustrated;const auto* own=FloorNear(n,x,y,z,3.f);if(!own)return true;
+ const int chosen=ChosenLevel()-1,focus=chosen<0&&prior_valid?n.focus:-1;const IllustratedArea::Floor* top=nullptr,*front=nullptr;
+ for(auto [f,end]=FloorsAt(n,own->x,own->z);f!=end;++f){
+  if(!top||f->y>top->y)top=f;
+  if((chosen<0?f->low==focus||f->high==focus:n.parts[f->low].level<=chosen&&chosen<=n.parts[f->high].level)&&(!front||f->y>front->y))front=f;
+ }
+ return std::abs((front?front:top)->y-own->y)<=20;
 }
 
 bool Enabled(){const char* e=std::getenv("BB_ATLAS2_ENABLED");return e&&std::string(e)=="1";}
-bool Load(const std::string& region){if(!Enabled()||region.empty())return false;Pump();if(requested!=region){requested=region;previous=-1;prior_valid=false;manual=-1;}if(area&&area->region==region)return true;if(failed==region||Busy())return false;++requests;area_target=region;uint64_t id=++serial;area_job=std::async(std::launch::async,[region,id](){return ReadArea(region,id);});return false;}
-int Select(const std::string& region,float x,float y,float z,bool valid,bool continuity){illustratedPlayerY=y;if(!valid||!Load(region)){prior_valid=false;previous=-1;return -1;}bool keep=continuity&&prior_valid&&std::hypot(x-last_x,z-last_z)<20;int selected=area->grid.Select(x,y,z,keep?previous:-1,keep?.35f:0.f,manual);if(selected<0&&area->illustrated){float best=1e9f;for(size_t i=0;i<area->layers.size();++i){float d=std::abs(area->layers[i].anchor-y);if(d<best){best=d;selected=int(i);}}}if(continuity){previous=selected;last_x=x;last_z=z;prior_valid=selected>=0;}return selected;}
+bool Load(const std::string& region){if(!Enabled()||region.empty())return false;Pump();if(requested!=region){requested=region;ChooseLevel(0);previous=-1;prior_valid=false;manual=-1;}if(area&&area->region==region)return true;if(failed==region||Busy())return false;++requests;area_target=region;uint64_t id=++serial;area_job=std::async(std::launch::async,[region,id](){return ReadArea(region,id);});return false;}
+int Select(const std::string& region,float x,float y,float z,bool valid,bool continuity){illustratedPlayerY=y;if(!valid||!Load(region)){prior_valid=false;previous=-1;return -1;}bool keep=continuity&&prior_valid&&std::hypot(x-last_x,z-last_z)<20;int selected=area->grid.Select(x,y,z,keep?previous:-1,keep?.35f:0.f,manual);if(selected<0&&area->illustrated){float best=1e9f;for(size_t i=0;i<area->layers.size();++i){float d=std::abs(area->layers[i].anchor-y);if(d<best){best=d;selected=int(i);}}}if(continuity){previous=selected;last_x=x;last_z=z;prior_valid=selected>=0;if(prior_valid)FollowLevel();}return selected;}
 int StrictLayer(const std::string& region,float x,float y,float z,bool valid){return valid&&Load(region)?area->grid.Select(x,y,z):-1;}
 int Primary(const std::string& region){return Load(region)?area->primary:-1;}
 int ManualLayer(){return manual;}int Mode(){return mode;}
@@ -120,8 +117,8 @@ void Command(const std::string& c){if(c=="atlas2-floor-auto"){manual=-1;previous
 Json ProjectionMetrics(float,float,float){return {{"roundtrip_world_delta",0},{"roundtrip_pixel_delta",0},{"kind","direct world coordinates on GPU"}};}
 void Draw(ImDrawList* draw,const std::string& region,int layer,ImVec2 center,ImVec2 extent,float x,float z,float zoom,float opacity,bool shading,float scale,float turn){auto start=Clock::now();if(!std::isfinite(x)||!std::isfinite(z)||!std::isfinite(zoom)||zoom<=0||!std::isfinite(scale)||scale<=0||!Load(region)||layer<0||layer>=int(area->layers.size())){draw->AddText(center,IM_COL32(223,214,187,255),error.empty()?"Loading map...":"Map data unavailable. See the launcher log.");return;}
  try{Textures();last_lod=std::clamp(int(std::lround(std::log(5.5f*1.41421356237f*scale/std::max(.0001f,zoom*.125f))/std::log(1.5f))),2,17);if(!area->illustrated)RequestHatches(last_lod);frame={center,extent,x,z,zoom,scale,std::clamp(opacity,0.f,1.f),shading,BbMapFeatures::FogEnabled(),BbMapFeatures::StaticRegionVisibility(region),turn};active_layer=layer;draw->AddCallback(Callback,nullptr);draw->AddCallback(ImGui::GetPlatformIO().DrawCallback_ResetRenderState,nullptr);}catch(const std::exception& e){error=e.what();++failures;}submit_ms=std::chrono::duration<double,std::milli>(Clock::now()-start).count();}
-Json Stats(){return {{"schema",2},{"format","compiled-vector-v1"},{"mode",0},{"area_loaded",area&&area->region==requested},{"region_id",requested},{"layer",previous},{"draw_layer",active_layer},{"lod",last_lod},{"hatch_lod",area&&area->illustrated?last_lod:(hatches?hatches->lod:-1)},{"loader_jobs",int(area_job.valid())+int(hatch_job.valid())},{"loader_worker_limit",1},{"loader_requests",requests},{"gpu_buffer_bytes",base_gpu.bytes+hatch_gpu.bytes+illustrated_gpu.bytes},{"gpu_upload_batches_total",uploads},{"draw_calls",draw_calls},{"submit_ms",submit_ms},{"callback_ms",callback_ms},{"integrity_failures",failures},{"local_candidates",area?area->grid.last_candidates:0},{"illustrated",area&&bool(area->illustrated)},{"overlap_count",area&&area->illustrated?area->illustrated->crossings.size():0},{"per_frame_tessellation",false},{"collision_extraction",false},{"error",error}};}
+Json Stats(){return {{"schema",2},{"format","compiled-vector-v1"},{"mode",0},{"area_loaded",area&&area->region==requested},{"region_id",requested},{"layer",previous},{"draw_layer",active_layer},{"lod",last_lod},{"hatch_lod",area&&area->illustrated?last_lod:(hatches?hatches->lod:-1)},{"loader_jobs",int(area_job.valid())+int(hatch_job.valid())},{"loader_worker_limit",1},{"loader_requests",requests},{"gpu_buffer_bytes",base_gpu.bytes+hatch_gpu.bytes+illustrated_gpu.bytes},{"gpu_upload_batches_total",uploads},{"draw_calls",draw_calls},{"submit_ms",submit_ms},{"callback_ms",callback_ms},{"integrity_failures",failures},{"local_candidates",area?area->grid.last_candidates:0},{"illustrated",area&&bool(area->illustrated)},{"level_count",LevelCount()},{"per_frame_tessellation",false},{"collision_extraction",false},{"error",error}};}
 void ReleaseGpu(){if(device){vkDeviceWaitIdle(device);Free(illustrated_gpu);Free(base_gpu);Free(hatch_gpu);}device={};physical={};pipeline={};layout={};sampler={};}
-void Shutdown(){if(area_job.valid())try{area_job.get();}catch(...){}if(hatch_job.valid())try{hatch_job.get();}catch(...){}ReleaseGpu();for(auto* t:{&parchment,&white,&forest,&urban})if(*t&&(*t)->GetTexID()==ImTextureID_Invalid&&!(*t)->BackendUserData){ImGui::UnregisterUserTexture(t->get());t->reset();}area.reset();hatches.reset();requested.clear();failed.clear();previous=-1;prior_valid=false;}
+void Shutdown(){if(area_job.valid())try{area_job.get();}catch(...){}if(hatch_job.valid())try{hatch_job.get();}catch(...){}ReleaseGpu();for(auto* t:{&parchment,&white})if(*t&&(*t)->GetTexID()==ImTextureID_Invalid&&!(*t)->BackendUserData){ImGui::UnregisterUserTexture(t->get());t->reset();}area.reset();hatches.reset();requested.clear();failed.clear();previous=-1;prior_valid=false;}
 } // namespace
 void BbAtlasVectorReleaseGpu(){BbMapStatic::ReleaseGpu();}

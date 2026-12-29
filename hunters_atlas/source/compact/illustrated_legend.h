@@ -1,31 +1,22 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (level control). See build/CHANGES.txt.
+// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (levels). See build/CHANGES.txt.
 #pragma once
 
 #include "bbport_atlas_style.h"
 #include "bbport_map_art.h"
 #include "imgui.h"
 #include <algorithm>
+#include <array>
 #include <cfloat>
-#include <cstdlib>
-#include <cstring>
+#include <cstdio>
 #include <utility>
 
-// The passage views in the order of their buttons.
-inline constexpr const char* kPassageViews[] = {"auto", "lower", "upper"};
-inline constexpr const char* kPassageLabels[] = {"Auto", "Lower", "Upper"};
+namespace BbMapStatic {int LevelCount();int ChosenLevel();int PlayerLevel();void ChooseLevel(int);std::array<int,3> LevelColour(int);}
 
-// One button further along that row, -1 or 1. After the last one comes the first again.
+// One button further along the row Auto, 1, 2, ..., -1 or 1. After the last one comes the first again.
 inline void StepPassageView(int step) {
-    const char* now = std::getenv("BB_ATLAS_PASSAGE");
-    int at = 0;
-    for (int i = 0; i < 3; ++i) if (now && !std::strcmp(now, kPassageViews[i])) at = i;
-    at = (at + step + 3) % 3;
-#ifdef _WIN32
-    _putenv_s("BB_ATLAS_PASSAGE", kPassageViews[at]);
-#else
-    setenv("BB_ATLAS_PASSAGE", kPassageViews[at], 1);
-#endif
+    const int count = BbMapStatic::LevelCount() + 1;
+    if (count > 2) BbMapStatic::ChooseLevel((BbMapStatic::ChosenLevel() + step + count) % count);
 }
 
 inline void IllustratedPickupSymbol(ImDrawList* draw, ImVec2 center, float radius,
@@ -57,7 +48,7 @@ inline void IllustratedPickupSymbol(ImDrawList* draw, ImVec2 center, float radiu
 // Fixed, non-canvas map key in the reserved right artwork gutter.
 inline void IllustratedLegend(ImDrawList* draw, ImFont* font,
                         const BbAtlasStyle::Layout& layout, float scale,
-                        const char* view, bool controller) {
+                        bool controller) {
     if (!draw) return;
     if (!font) font = ImGui::GetFont();
     if (scale <= 0.0f) scale = layout.scale;
@@ -167,51 +158,62 @@ inline void IllustratedLegend(ImDrawList* draw, ImFont* font,
     draw->AddLine(point(panel_x + 12, panel_y + 343),
                   point(panel_x + panel_w - 12, panel_y + 343), rule,
                   0.75f * scale);
-    text("PASSAGE VIEW", panel_x + 12, panel_y + 353, 10.0f, muted);
+    text("LEVELS", panel_x + 12, panel_y + 353, 10.0f, muted);
 
+    // Auto, then every level of this area from the lowest to the highest, each in its own colour.
     constexpr float control_x = panel_x + 12;
     constexpr float control_y = panel_y + 374;
     constexpr float control_w = panel_w - 24;
     constexpr float control_h = 28;
     constexpr float gap = 2;
-    constexpr float segment_w = (control_w - 2 * gap) / 3;
-    const auto& modes = kPassageViews;
-    const auto& labels = kPassageLabels;
+    constexpr float auto_w = 38;
+    const int count = BbMapStatic::LevelCount(), chosen = BbMapStatic::ChosenLevel(),
+              player = BbMapStatic::PlayerLevel();
+    const float level_w = (control_w - auto_w - count * gap) / std::max(1, count);
     const ImGuiIO& io = ImGui::GetIO();
-    for (int i = 0; i < 3; ++i) {
-        const float x = control_x + i * (segment_w + gap);
-        const auto bounds = rect(x, control_y, segment_w, control_h);
+    for (int i = 0; i <= count; ++i) {
+        const float x = i ? control_x + auto_w + gap + (i - 1) * (level_w + gap) : control_x;
+        const float w = i ? level_w : auto_w;
+        const auto bounds = rect(x, control_y, w, control_h);
         const bool hovered = io.MousePos.x >= bounds.first.x &&
                              io.MousePos.x <= bounds.second.x &&
                              io.MousePos.y >= bounds.first.y &&
                              io.MousePos.y <= bounds.second.y;
         if (hovered) ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
-        const bool active = (!view&&i==0) || (view && std::strcmp(view, modes[i]) == 0);
-        const ImU32 fill = active ? IM_COL32(105, 83, 47, 245)
-                                  : (hovered ? IM_COL32(58, 53, 43, 245)
-                                             : IM_COL32(34, 35, 32, 245));
+        const bool active = i == chosen;
+        ImU32 fill = active ? IM_COL32(105, 83, 47, 245)
+                            : (hovered ? IM_COL32(58, 53, 43, 245)
+                                       : IM_COL32(34, 35, 32, 245));
+        ImU32 color = active || hovered ? paper : muted;
+        if (i) {
+            const auto c = BbMapStatic::LevelColour(i);
+            const bool back = chosen && !active && !hovered;   // as on the map, the others step back
+            const int part = back ? 40 : 100;
+            fill = IM_COL32(c[0] * part / 100, c[1] * part / 100, c[2] * part / 100, 255);
+            color = back ? muted : (c[0] * 3 + c[1] * 6 + c[2] > 1050 ? IM_COL32(20, 18, 16, 255) : paper);
+        }
         draw->AddRectFilled(bounds.first, bounds.second, fill, 2.0f * scale);
         draw->AddRect(bounds.first, bounds.second,
-                      active ? IM_COL32(210, 177, 112, 230) : rule,
+                      active ? IM_COL32(236, 208, 146, 255) : rule,
                       2.0f * scale, ImDrawFlags_RoundCornersAll,
-                      0.75f * scale);
-        const float label_width = font->CalcTextSizeA(10.5f * scale, FLT_MAX,
-                                                       0.0f, labels[i]).x;
-        const float label_x = x + (segment_w - label_width / scale) * .5f;
-        text(labels[i], label_x, control_y + 7, 10.5f,
-             active ? paper : (hovered ? paper : muted));
-        if (hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
-#ifdef _WIN32
-            _putenv_s("BB_ATLAS_PASSAGE", modes[i]);
-#else
-            setenv("BB_ATLAS_PASSAGE", modes[i], 1);
-#endif
-        }
+                      (active ? 1.6f : 0.75f) * scale);
+        char label[8] = "Auto";
+        if (i) std::snprintf(label, sizeof label, "%d", i);
+        const float size = i ? 12.5f : 10.5f;
+        const float label_width = font->CalcTextSizeA(size * scale, FLT_MAX,
+                                                       0.0f, label).x;
+        text(label, x + (w - label_width / scale) * .5f, control_y + (i ? 6 : 7), size, color);
+        if (i && i == player)   // the level the hunter stands on
+            draw->AddTriangleFilled(point(x + w * .5f - 4, control_y + control_h + 7),
+                                    point(x + w * .5f + 4, control_y + control_h + 7),
+                                    point(x + w * .5f, control_y + control_h + 2), paper);
+        if (hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) BbMapStatic::ChooseLevel(i);
     }
-    text("Auto follows passage height.", panel_x + 12, panel_y + 412,
-         9.5f, dim);
-    text("Ordinary slopes stay", panel_x + 12, panel_y + 434, 9.5f, muted);
-    text("continuous across levels.", panel_x + 12, panel_y + 448, 9.5f,
+    char line[64] = "1 is the lowest level.";
+    if (player) std::snprintf(line, sizeof line, "You are on level %d.", player);
+    text(line, panel_x + 12, panel_y + 415, 9.5f, player ? paper : dim);
+    text("Lighter floors are higher.", panel_x + 12, panel_y + 434, 9.5f, muted);
+    text("Steps mark stairs and ramps.", panel_x + 12, panel_y + 448, 9.5f,
          muted);
     text(controller ? "D-pad left/right: change level" : "Left/right arrow: change level", panel_x + 12, panel_y + 470,
          9.5f, dim);

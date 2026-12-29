@@ -1,5 +1,5 @@
 #version 450
-// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (the turn push constant). See build/CHANGES.txt.
+// Changed 2026-12-28 for Hunter's Atlas for Lantern Engine (the turn push constant, coloured levels). See build/CHANGES.txt.
 layout(location=0) in vec2 position;
 layout(location=1) in vec2 auxiliary;
 layout(location=2) in vec4 colour;
@@ -11,13 +11,10 @@ void main() {
  if(p.data.w>3.5) {
   outColour=p.paint;outUV=auxiliary;
  } else if(p.data.w>2.5) {
-  // Stable world-space grain, clipped to exact source-derived polygon triangles.
-  vec2 world=vec2(position.x,-position.y);
-  float broad=sin(world.x*.31+sin(world.y*.18))*sin(world.y*.29+sin(world.x*.13));
-  float fine=fract(sin(dot(world,vec2(12.9898,78.233)))*43758.5453);
-  float grain=.90+.075*broad+.025*fine;
-  outColour=vec4(p.paint.rgb*grain,p.paint.a);
-  outUV=fract(world*.035);
+  // Floors, edges and shadows of all levels in one drawing, from low to high. An edge keeps its width on the screen.
+  float distance=colour.a<0.01?p.params.z*0.5+0.5:max(0.0,p.params.z*0.5-0.5);
+  projected+=vec2(dot(auxiliary,p.turn.xy),dot(auxiliary,p.turn.zw))*p.params.xy*distance;
+  outColour=colour*p.paint;outUV=vec2(0.5);
  } else if(p.data.w>1.5) {
   float distance=colour.a<0.5?p.params.z*0.5+0.5:max(0.0,p.params.z*0.5-0.5);
   projected+=vec2(dot(auxiliary,p.turn.xy),dot(auxiliary,p.turn.zw))*p.params.xy*distance;

@@ -2,6 +2,12 @@
 
 The add-on by version, newest first. More detail is in `hunters_atlas/source/build/CHANGES.txt`.
 
+## 0.4: Redrawn maps with clear levels
+
+- All 16 areas are drawn anew: flat colours, straight walls, real curves in the woods, and lines across stairs and ramps.
+- Each area has two to five levels, and lighter floors are higher. Auto follows the level the hunter is on.
+- The look is modelled on the "Bloodborne World Map" by Filipe Ramos (u/Dibilowas). The shapes come from the game's own data.
+
 ## 0.3: A cursor, cleaned-up maps and the game's own font
 
 - Cursor: move it with the left stick onto a pickup, lamp, ladder, gate or NPC to see its name.

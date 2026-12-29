@@ -1,7 +1,8 @@
 HUNTER'S ATLAS FOR LANTERN ENGINE 1.0   (map only, no lamp travel)
 
 Hunter's Atlas was made by MikeTat1988. This puts his map into current versions of Lantern Engine as an add-on, with a view that turns
-to the way your hunter faces. The maps are included. They were cleaned up: places you cannot reach are gone and the outlines are smooth.
+to the way your hunter faces. The maps are included. They were redrawn: every level has its own flat
+colour, stairs and ramps are marked, and places you cannot reach are gone.
 
 YOU NEED
   Bloodborne 1.09 (CUSA00207), and Lantern Engine in a folder whose path has no spaces. Made and tested on Lantern 0.9.44-beta.1.
@@ -28,7 +29,8 @@ CONTROLS
   Move the map        right stick, or drag with the mouse
   Zoom                LT and RT, or the mouse wheel
   Centre on you       Y, or Home
-  Upper, lower level  D-pad left and right, or the left and right arrow keys: step through Auto, Lower and Upper. Auto picks the level you are on.
+  Change level        D-pad left and right, or the left and right arrow keys: step through Auto and the levels of the area (1 is the lowest).
+                      Auto follows the level you are on.
   Turning view        X, or R: north up, or the way your hunter faces up. The map remembers your choice.
   Close               B, or Esc
 
@@ -53,9 +55,11 @@ CREDITS
   Hunter's Atlas: maps, art and code  MikeTat1988 and contributors    https://github.com/MikeTat1988/HuntersAtlas
   bbport, which it was first made for  Supermedo and contributors     https://github.com/Supermedo/bloodborne_pc
   Lantern Engine                      Awaken                          https://github.com/Awakenchan/LanternEngine
+  Look of the maps, modelled on the   Filipe Ramos (u/Dibilowas)
+  "Bloodborne World Map" by
   ReShade                             Patrick Mours (crosire)         https://reshade.me
   Dear ImGui                          Omar Cornut and contributors    https://github.com/ocornut/imgui
-  The Lantern add-on, the turning view, the cursor, the level control, the exit fix and the map clean-up were made with an AI
+  The Lantern add-on, the turning view, the cursor, the level control, the exit fix and the redrawn maps were made with an AI
   (Claude, by Anthropic).
 
 LICENCE  The code is GPL-2.0-or-later. The source is in hunters_atlas\source; source\build\CHANGES.txt lists what was changed.
