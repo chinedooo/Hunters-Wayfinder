@@ -1,6 +1,6 @@
 # Hunter's Wayfinder
 
-A full map for Bloodborne on PC. Lantern Engine is the first version supported.
+A full map for Bloodborne on PC. Lantern Engine is the first version supported; [other ports](TODO.md) are still to be tested.
 
 **[Download the latest release](https://github.com/chinedooo/Hunters-Wayfinder/releases/latest)**. It is complete except for ReShade.
 
@@ -97,6 +97,8 @@ VK_INSTANCE_LAYERS=VK_LAYER_reshade VK_ADD_LAYER_PATH=C:\LanternEngine\hunters_a
 
 **To remove it:** clear the Extra variables line, then delete the two folders.
 
+**Your save:** Removing the mod does not harm your save, and that includes Find the Maps. A map you find is only a small mark in the save that the game itself never uses. Tested on Lantern Engine: a save with found maps loaded and saved normally without the mod, and the finds were still there when the mod was put back.
+
 ## Controls
 
 - **Back** or **M**: open or close the map. Hold Back for Gestures
@@ -128,7 +130,7 @@ You only need this if you want to change the code: the built add-on is in the re
 - `hunters_atlas/source/compact`, `atlas2` and `native`: MikeTat1988's code with our changes. Each changed file says so at its top
 - `hunters_atlas/source/build`: the build script, detailed notes and a patch with every change to his files
 
-[What each version added](CHANGELOG.md)
+[What each version added](CHANGELOG.md) · [To do: other ports](TODO.md)
 
 ## Credits
 
