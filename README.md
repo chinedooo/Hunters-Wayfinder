@@ -1,6 +1,6 @@
 # Hunter's Wayfinder
 
-A full map for Bloodborne on PC. Lantern Engine is the first version supported; [other ports](TODO.md) are still to be tested.
+A full map for Bloodborne on PC. Lantern Engine is the first version supported; [other ports](#to-do-other-ports) are still to be tested.
 
 **[Download the latest release](https://github.com/chinedooo/Hunters-Wayfinder/releases/latest)**. It is complete: ReShade is included.
 
@@ -136,6 +136,22 @@ Lantern Engine folder
 - **X** or R: switch between north up and your hunter's direction up
 - **B** or Esc: close
 
+## To do: other ports
+
+Hunter's Wayfinder only supports Lantern Engine so far. These are the other ports I plan to test:
+
+| Port | Runs on | Status |
+| --- | --- | --- |
+| [Lantern Engine](https://github.com/Awakenchan/LanternEngine) 0.9.44-beta.1 | Windows | Works, this is what it is made and tested on |
+| Lantern Engine, other versions | Windows | Not tested |
+| [bbport, Supermedo's version](https://github.com/Supermedo/bloodborne_pc) | Windows | Not tested. MikeTat1988's original [Hunter's Atlas](https://github.com/MikeTat1988/HuntersAtlas) supports this one |
+| [bbport](https://github.com/deadinside28/bloodborne_pc) | Linux, Windows | Not tested |
+| [bbhost](https://github.com/droogie/bbhost) | Windows, Linux | Not tested |
+| [Nightwatch Co-op](https://github.com/vladtepes22/NightwatchCoop) | Windows, Linux through Proton | Not tested. The map has only been made for offline play |
+| [shadPS4](https://github.com/shadps4-emu/shadPS4) (an emulator) | Windows, Linux, macOS | Not tested |
+
+[What I check on each port](TODO.md)
+
 ## Known limits
 
 - Lamps and items added or moved by other mods may be missing from the map or in the wrong place
@@ -166,7 +182,7 @@ You only need this if you want to change the code: the built add-on is in the re
 - `hunters_atlas/source/compact`, `atlas2` and `native`: MikeTat1988's code with our changes. Each changed file says so at its top
 - `hunters_atlas/source/build`: the build script, detailed notes and a patch with every change to his files
 
-[What each version added](CHANGELOG.md) · [To do: other ports](TODO.md)
+[What each version added](CHANGELOG.md)
 
 ## Credits
 
