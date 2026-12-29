@@ -43,7 +43,7 @@ inline Kind kinds[] = {
 };
 inline constexpr int kCount = int(std::size(kinds));
 inline constexpr int kOnWorld = 2;   // the first rows also work on the world map
-inline int row = 0;                  // the row the D-pad is on
+inline int row = 0;                  // the row the D-pad is on; -1 is lamp travel, above the list
 inline bool row_shown = false;       // once it has been used
 
 inline std::string area;             // the one the map shows
@@ -58,11 +58,11 @@ inline const Kind* Find(const std::string& key) {
     return nullptr;
 }
 inline bool On(const std::string& key) { const auto* k = Find(key); return k && k->on; }
-inline void Step(int by, bool world) {
-    const int rows = world ? kOnWorld : kCount;
+inline void Step(int by, bool world, bool travel) {
+    const int rows = world ? kOnWorld : kCount, first = travel ? -1 : 0;
     if (!row_shown) { row_shown = true; row = std::min(row, rows - 1); return; } // the first press shows where it is
     row = std::min(row, rows - 1);
-    do row = (row + by + rows) % rows; while (!Listed(row));
+    do { row += by; if (row >= rows) row = first; else if (row < first) row = rows - 1; } while (row >= 0 && !Listed(row));
 }
 
 inline void Symbol(ImDrawList* draw, ImVec2 c, float r, ImU32 colour, int shape) {

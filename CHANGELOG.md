@@ -2,6 +2,13 @@
 
 The add-on by version, newest first. More detail is in `hunters_atlas/source/build/CHANGES.txt`.
 
+## 0.9: Optional lamp travel
+
+- Travel to any lit lamp from the map. It is off by default.
+- It can only be turned on or off in the Hunter's Dream, so it is a choice made in advance and not a way out of trouble.
+- It is refused during boss fights and while enemies are after the hunter.
+- No game files are changed; it calls the game's own functions.
+
 ## 0.8: Chime Maidens
 
 - The Chime Maidens of Yahar'gul have their own row in the list, shown only beside Yahar'gul.

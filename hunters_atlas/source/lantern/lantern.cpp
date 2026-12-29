@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Hunter's Atlas for Lantern Engine: a ReShade add-on that puts MikeTat1988's map into the game.
 //  - map.cpp runs the map itself; this file gives it what it asks for: where the hunter is, the open menu, story flags, input, a picture;
-//  - it only reads the game's memory: nothing in the game is changed, and lamp travel is left out;
+//  - it reads the game's memory and changes nothing in it, except for lamp travel, which uses the game's own functions when the player asks for it;
 //  - the game's controller read is passed through the map, so the map's buttons do not reach the game while it is open.
 // The readers follow runtime_map.c, runtime_atlas_state.c and runtime_atlas_release.h of Hunter's Atlas (GPL-2.0-or-later).
 #include <windows.h>
@@ -62,7 +62,12 @@ const unsigned char kRegion[] = {0x55,0x48,0x89,0xe5,0x41,0x57,0x41,0x56,0x41,0x
 const unsigned char kWindow[] = {0x48,0x8b,0x05,0xf1,0x6f,0xdf,0x03,0xeb,0x02,0x31,0xc0,0x31,0xc9,0x48,0x85,0xc0,0x74,0x11,0x48,0x83,0xb8,0x88,0x0a,0x00,0x00,0x00};
 // The game's own "is a cutscene playing", all of it but the last return.
 const unsigned char kScene[] = {0x48,0x8d,0x05,0xe1,0x05,0x22,0x04,0x48,0x8b,0x00,0x48,0x85,0xc0,0x74,0x12,0x48,0x8b,0x40,0x08,0x48,0x85,0xc0,0x74,0x0c,0x8a,0x80,0x68,0x01,0x00,0x00,0x24,0x01,0xc3};
-bool flags_ok, menu_ok, window_ok, scene_ok;
+// The game's own functions for waking up at a lamp, as MikeTat1988's runtime_atlas_state.c knows them, and "is this enemy in a fight".
+const unsigned char kWarp[] = {0x55,0x48,0x89,0xe5,0x48,0x63,0xc6,0x48,0x69,0xc8,0x89,0xb5,0xf8,0x14,0x48,0x89,0xca,0x48,0xc1,0xea,0x3f,0x48,0xc1,0xe9,0x2d,0x01,0xd1,0x48,0x69,0xd0,0xad,0x8b,0xdb,0x68,0x48,0x89,0xd6,0x48,0xc1,0xee,0x3f,0x48,0xc1,0xfa,0x2c,0x01,0xf2,0x48,0x63,0xd2,0x48,0x69,0xf2,0x67,0x66,0x66,0x66,0x48,0xc1,0xfe,0x22,0x89,0xf7,0xc1};
+const unsigned char kSetReturn[] = {0x55,0x48,0x89,0xe5,0x41,0x57,0x41,0x56,0x53,0x48,0x83,0xec,0x28,0x89,0xfb,0x4c,0x8b,0x35,0xba,0x6a,0xe7,0x03,0x49,0x8b,0x06,0x48,0x89,0x45,0xe0,0x4c,0x8b,0x3d,0x44,0x95,0xfe,0x03,0x48,0x8d,0x05,0x05,0x3a,0xdb,0x03,0x48,0x89,0x45,0xc8,0xc7,0x45,0xd0,0xff,0xff,0xff,0xff,0x48,0xc7,0x45,0xd8,0x00,0x00,0x00,0x00,0x48,0x8d};
+const unsigned char kUseReturn[] = {0x48,0x8b,0x05,0x91,0x95,0xfe,0x03,0x40,0x88,0xb8,0x24,0x15,0x00,0x00,0xc3};
+const unsigned char kBattle[] = {0x48,0x8b,0x47,0x08,0x48,0x8b,0x80,0x60,0x05,0x00,0x00,0x83,0xb8,0xc4,0x00,0x00,0x00,0x03,0x0f,0x94,0xc0,0xc3,0x66,0x2e,0x0f,0x1f,0x84,0x00,0x00,0x00,0x00,0x00};
+bool flags_ok, menu_ok, window_ok, scene_ok, travel_ok;
 bool FindGame() {
     if (image) return true;
     uint64_t kImage = 0;                                       // Lantern puts the game at 0x800000000; the other is the address in its file
@@ -72,8 +77,9 @@ bool FindGame() {
     menu_ok = Same(kImage + 0x176b89b, kMenu) && Same(kImage + 0x1bdf835, kFocus);
     window_ok = menu_ok && Same(kImage + 0x176b878, kWindow);
     scene_ok = Same(kImage + 0x131fa70, kScene);
+    travel_ok = menu_ok && window_ok && flags_ok && Same(kImage + 0x132e050, kWarp) && Same(kImage + 0x156d110, kSetReturn) && Same(kImage + 0x156d0e0, kUseReturn) && Same(kImage + 0x125baf0, kBattle);
     image = kImage;
-    Say("game found at %llx: position yes, story flags %s, pause menu %s, other menus %s, cutscenes %s", static_cast<unsigned long long>(kImage), flags_ok ? "yes" : "NO", menu_ok ? "yes" : "NO", window_ok ? "yes" : "NO", scene_ok ? "yes" : "NO");
+    Say("game found at %llx: position yes, story flags %s, pause menu %s, other menus %s, cutscenes %s, lamp travel %s", static_cast<unsigned long long>(kImage), flags_ok ? "yes" : "NO", menu_ok ? "yes" : "NO", window_ok ? "yes" : "NO", scene_ok ? "yes" : "NO", travel_ok ? "yes" : "NO");
     return true;
 }
 int Location(BbMapLocation *out) {
@@ -153,6 +159,77 @@ int EventFlag(uint32_t id) {
     return (value & (0x80u >> (bit & 7))) ? 1 : 0;
 }
 uintptr_t PlayerToken() { const uintptr_t w = image ? Ptr(image + 0x553e878) : 0; return w ? Ptr(w + 0x60) : 0; }
+
+// ---- lamp travel: the only thing here that asks the game to do something. It uses the game's own functions, as MikeTat1988's map does.
+int Health(uintptr_t chr) { const uintptr_t mods = Ptr(chr + 0x3b0), data = mods ? Ptr(mods + 0x20) : 0; int hp = 0; return data && Read(data + 0xf8, &hp, 4) ? hp : 0; }
+bool Where(uintptr_t chr, float *v) { const uintptr_t mods = Ptr(chr + 0x3b0), at = mods ? Ptr(mods + 0x68) : 0; return at && Read(at + 0x1e0, v, 12); }
+bool BossFight() {              // a boss's health is on the screen
+    const uintptr_t menu = Ptr(image + 0x5562878); struct { int id, target, rest[3]; } bar[3];
+    return menu && Read(menu + 0x1658, bar, sizeof bar) && std::any_of(bar, bar + 3, [](const auto &b) { return b.id > 0 && b.target != -1; });
+}
+constexpr float kChase = 40;    // metres
+// 1: an enemy nearby is fighting this hunter, 0: none is, -1: cannot be read. Enemies that fight something else, or stand far off, do not count.
+int Chased() {
+    const uintptr_t world = Ptr(image + 0x553e878), me = world ? Ptr(world + 0x60) : 0, list = world ? Ptr(world + 0x28) : 0;
+    uint32_t blocks = 0, mine = 0; float here[3];
+    if (!me || !list || !Read(world + 0x20, &blocks, 4) || blocks > 256 || !Read(me + 8, &mine, 4) || !Where(me, here)) return -1;
+    std::vector<uint64_t> found;
+    for (uint32_t b = 0; b < blocks; ++b) {
+        const uintptr_t block = list + 0x160 * uintptr_t(b), at = Ptr(block + 0xc0); uint32_t count = 0;
+        if (!at || !Read(block + 0xb8, &count, 4) || !count || count > 2048) continue;
+        found.resize(size_t(count) * 7);
+        if (!Read(at, found.data(), found.size() * 8)) continue;
+        for (uint32_t i = 0; i < count; ++i) {
+            const uintptr_t chr = found[size_t(i) * 7]; if (!chr || chr == me) continue;
+            const uintptr_t kind = Ptr(chr), control = kind == image + 0x538ebc0 ? Ptr(chr + 0x3b8) : kind == image + 0x538f310 ? Ptr(chr + 0x3c8) : 0;   // a beast or the like, or a human
+            const uintptr_t mind = control ? Ptr(control + 0xb0) : 0, think = mind ? Ptr(mind + 0x560) : 0, aim = think ? Ptr(think + 0x18) : 0; uint32_t state = 0, target = 0; float v[3];
+            if (!aim || !Read(think + 0xc4, &state, 4) || state != 3 || !Read(aim + 0x50, &target, 4) || target != mine || Health(chr) <= 0 || !Where(chr, v)) continue;
+            if (std::hypot(v[0] - here[0], v[1] - here[1], v[2] - here[2]) < kChase) return 1;
+        }
+    }
+    return 0;
+}
+int Blocked() {                 // as runtime_atlas_travel_blocked in lamp_travel.h
+    BbMapLocation l;
+    if (!travel_ok || !Location(&l) || Health(PlayerToken()) <= 0) return 4;
+    if (Busy()) return 3;
+    if (BossFight()) return 1;
+    const int chased = Chased();
+    return chased > 0 ? 2 : chased < 0 ? 4 : 0;
+}
+bool LampLit(const BbAtlasTravelDestination &d) {
+    if (d.on_count > 8 || d.off_count > 8 || (d.unlock_flag && EventFlag(d.unlock_flag) != 1)) return false;
+    for (int i = 0; i < d.on_count; ++i) if (EventFlag(d.on[i]) != 1) return false;
+    for (int i = 0; i < d.off_count; ++i) if (EventFlag(d.off[i]) != 0) return false;
+    return d.return_point >= 2100000 && d.return_point < 3700000;
+}
+struct { BbAtlasTravelDestination to; uintptr_t player; uint64_t since; } trip;     // written before trip_state says 1, or by the one who found it at 1
+std::atomic<int> trip_state{0};          // as runtime_atlas_travel_status
+uint32_t TripBlock() { const uint32_t p = trip.to.return_point; return (p / 100000) << 24 | (p / 10000 % 10) << 16; }
+int AskTravel(const BbAtlasTravelDestination *d) {
+    const int s = trip_state;
+    if (!d || s == 1 || s == 2 || Blocked() || !LampLit(*d)) return 0;
+    trip.to = *d; trip.player = PlayerToken(); trip.since = GetTickCount64(); trip_state.store(1, std::memory_order_release);
+    return 1;
+}
+void Depart() {                 // where the game reads its controller, on the game's own thread
+    if (trip_state.load(std::memory_order_acquire) != 1) return;
+    const int why = Blocked();
+    if (why || PlayerToken() != trip.player || GetTickCount64() - trip.since > 3000 || !LampLit(trip.to)) { Say("travel to %d not started (%d)", trip.to.return_point, why); trip_state = -1; return; }
+    Say("travelling to %d", trip.to.return_point);
+    trip.since = GetTickCount64(); trip_state = 2;
+    reinterpret_cast<SYSV void (*)(int32_t)>(image + 0x156d110)(trip.to.return_point);
+    reinterpret_cast<SYSV void (*)(int32_t)>(image + 0x156d0e0)(1);
+    reinterpret_cast<SYSV void (*)(int32_t, int32_t)>(image + 0x132e050)(0, trip.to.return_point);
+}
+int TripState() {
+    if (trip_state == 2) {
+        BbMapLocation l; const uint64_t t = GetTickCount64() - trip.since;
+        if (t > 2000 && Location(&l) && PlayerToken() != trip.player && l.block >> 16 == TripBlock() >> 16) { trip_state = 3; Say("arrived"); }
+        else if (t > 120000) { trip_state = -2; Say("no arrival seen"); }
+    }
+    return trip_state;
+}
 
 // ---- the game's own menu sounds, read from this copy of the game and decoded with Lantern's ATRAC9 decoder. Set up further down.
 enum Sound { MOVE, OPEN, BACK, SOUNDS };
@@ -271,7 +348,7 @@ void Route(PadData *p) {
 }
 SYSV int32_t PadRead(int32_t handle, PadData *p) {
     const int32_t r = pad_read(handle, p);
-    if (!r && p && ready.load(std::memory_order_acquire)) Route(p);
+    if (!r && p && ready.load(std::memory_order_acquire)) { Route(p); Depart(); }
     return r;
 }
 // Lantern's scePadReadState, from its export table; then the game's own pointer to it is redirected.
@@ -604,7 +681,7 @@ HMODULE ReShade() {
 }
 } // namespace
 
-// ---- what the map calls (declared in ../native/src). Travel is not offered.
+// ---- what the map calls (declared in ../native/src and ../compact/lamp_travel.h)
 extern "C" {
 int runtime_map_location(BbMapLocation *out) { return Location(out); }
 int runtime_map_menu_open(void) { return MenuOpen(); }
@@ -612,9 +689,14 @@ int runtime_map_menu_state(BbMapMenu *out) { return MenuState(out); }
 uint32_t runtime_map_confirm_button(void) { return ConfirmButton(); }
 int runtime_atlas_flag(uint32_t id) { return EventFlag(id); }
 uintptr_t runtime_atlas_player_token(void) { return PlayerToken(); }
-int runtime_atlas_travel_request(const BbAtlasTravelDestination *) { return 0; }
-int runtime_atlas_travel_status(void) { return 0; }
-int runtime_atlas_travel_supported(void) { return 0; }
+int runtime_atlas_travel_request(const BbAtlasTravelDestination *d) { return AskTravel(d); }
+int runtime_atlas_travel_status(void) { return TripState(); }
+int runtime_atlas_travel_supported(void) { return travel_ok; }
+int runtime_atlas_travel_blocked(void) {      // asked for every picture while the question is up
+    static int last; static uint64_t at; const uint64_t now = GetTickCount64();
+    if (!at || now - at > 150) { last = Blocked(); at = now; }
+    return last;
+}
 void runtime_audio_menu_event(int select) { if (select) opened_at = GetTickCount64(); Play(select ? OPEN : MOVE); }
 void runtime_audio_menu_stats(BbMenuSoundStats *out) { if (out) *out = {}; }
 }
@@ -622,7 +704,7 @@ void runtime_audio_menu_stats(BbMenuSoundStats *out) { if (out) *out = {}; }
 bool Map::GameBusy() { return Busy(); }
 
 extern "C" __declspec(dllexport) const char *NAME = "Hunter's Atlas";
-extern "C" __declspec(dllexport) const char *DESCRIPTION = "Fullscreen map (Hunter's Atlas 3.1) for Lantern Engine, without lamp travel.";
+extern "C" __declspec(dllexport) const char *DESCRIPTION = "Fullscreen map (Hunter's Atlas 3.1) for Lantern Engine, with optional lamp travel.";
 
 BOOL WINAPI DllMain(HINSTANCE h, DWORD reason, void *) {
     if (reason != DLL_PROCESS_ATTACH) return TRUE;

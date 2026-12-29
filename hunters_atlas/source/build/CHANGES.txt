@@ -1,7 +1,7 @@
 Hunter's Atlas for Lantern Engine, 2026-12-28. GPL-2.0-or-later. Written with an AI (Claude, by Anthropic).
 
 compact, atlas2 and native are MikeTat1988's files from https://github.com/MikeTat1988/HuntersAtlas (folder "source", taken in December 2026).
-Thirteen of them were changed, and each says so at its top; compact\world_map.h and compact\map_filter.h are new. turning-view.patch holds every change: "patch -R -p1" in the
+Thirteen of them were changed, and each says so at its top; compact\world_map.h, compact\map_filter.h and compact\lamp_travel.h are new. turning-view.patch holds every change: "patch -R -p1" in the
 source folder gives his files back. The folder lantern is new; build holds what is needed to build it.
 
 Changes to the map
@@ -57,9 +57,16 @@ Changes to the map files (maps-baked, from Hunters-Atlas-3.1-Lantern.zip)
   (.msb, .emevd, gameparam, item and menu texts). Things that swap in New Game+ or appear later in the story are shown by the game's own flags.
 - The other files in maps are unchanged, and so are the other pictures left in art. art\native-font.ttf is not included: the font is read from your copy of the game.
 
+- Lamp travel is a choice (compact\lamp_travel.h, bbport_map.cpp), off at first and kept in config\settings.ini (lamp_travel). It can only be changed
+  while the hunter stands in the Hunter's Dream. When it is on, the card of a lit lamp offers it, and a question comes before the journey.
+
 New in the folder lantern
+- Lamp travel in lantern.cpp follows runtime_atlas_state.c: the same three functions of the game, called where the game reads its controller.
+  They are only used if their code and the code around them is as expected; otherwise the choice is not shown. Travel is refused while a boss's
+  health is on the screen, while an enemy within 40 metres is fighting the hunter, and over the game's menus. How to tell was found by
+  reading the game's own code and memory.
 - lantern.cpp: a ReShade add-on that runs the map in Lantern Engine. It reads the game the way runtime_map.c, runtime_atlas_state.c and
-  runtime_atlas_release.h of Hunter's Atlas do, and changes nothing in it. Lamp travel is not offered.
+  runtime_atlas_release.h of Hunter's Atlas do. Only lamp travel changes anything: see below.
   Back and M do not open the map while a menu, shop or question of the game is open or a cutscene plays, and the map closes when one starts.
   Whether a window is open is read as the game's own menu check does it. Where the cutscene state is was found in Lantern Engine's source
   (loading.cpp) and checked in the game's own code; no code was taken from there.

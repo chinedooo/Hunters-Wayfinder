@@ -1,4 +1,4 @@
-HUNTER'S ATLAS FOR LANTERN ENGINE 1.0   (map only, no lamp travel)
+HUNTER'S ATLAS FOR LANTERN ENGINE 1.0
 
 Hunter's Atlas was made by MikeTat1988. This puts his map into current versions of Lantern Engine as an add-on, with a view that turns
 to the way your hunter faces. The maps are included. They were redrawn: every level has its own flat
@@ -32,6 +32,9 @@ CONTROLS
   Centre on you       Y, or Home
   Choose what to see  D-pad up and down, or the up and down arrow keys: move in the list beside the map. A, or Enter: tick or untick. A click on a
                       row does the same. The map remembers your choice. Items you have picked up disappear by themselves.
+  Travel to a lamp    off at first. Only in the Hunter's Dream: go up past the top of the list to "Lamp travel" and press A, or click it.
+                      Then, anywhere: point at a lit lamp and press A (or click). You also wake up there if you die.
+                      Not during boss fights, and not while enemies are after you.
   Change level        D-pad left and right, or the left and right arrow keys: step through Auto and the levels of the area (1 is the lowest).
                       Auto follows the level you are on.
   Turning view        X, or R: north up, or the way your hunter faces up. The map remembers your choice.
@@ -42,7 +45,8 @@ SETTINGS  (close the game first)
   hunters_atlas_lantern\HuntersAtlas.ini    HdrPaperWhite: brightness of the map in HDR
 
 GOOD TO KNOW
-  It only reads the game's memory. It changes no game, save or Lantern file.
+  It changes no game or Lantern file and only reads the game's memory. The one exception is lamp travel, if you turn it on: it uses the
+  game's own functions, and the game then saves the lamp you wake up at, as it does with any lamp.
   Lamps added by other mods may be missing from the map.
   After you open a page of the pause menu (Inventory, Gear, System), the Map tile is gone until you open the pause menu again.
   Back and M do not open the map while a menu, shop or question of the game is open, or during a cutscene. In the pause menu, use the
