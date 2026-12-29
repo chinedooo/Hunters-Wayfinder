@@ -92,12 +92,13 @@ The map changes no game files. It only reads the game's memory, with two excepti
 
 ## Install
 
-Close the game and the launcher first.
+Close the game and Lantern Engine first.
 
-1. [Download](https://github.com/chinedooo/Hunters-Wayfinder/releases/latest) one of the two zips and extract it into your Lantern Engine folder.
-1. Open the ReShade setup file with 7-Zip instead of running it, and copy **ReShade64.dll** into **hunters_atlas_lantern**.
-1. Double-click **Copy Extra variables line.cmd** in that folder. It tells you if something is missing and copies the line you need.
-1. In Lantern Engine, go to Settings > Diagnostics > Log, capture and extra variables. Paste the line into **Extra variables** and play.
+1. [Download](https://github.com/chinedooo/Hunters-Wayfinder/releases/latest) one of the two zips. Open the zip and drag the two folders in it, **hunters_atlas** and **hunters_atlas_lantern**, into your Lantern Engine folder. They must sit right next to **Lantern Engine.exe**. If you used "Extract All", Windows may have put them inside an extra folder: move them out of it.
+1. Install [7-Zip](https://www.7-zip.org) if you don't have it. Then go to [reshade.me](https://reshade.me) and click **Download ReShade 6.9.1 with full add-on support**. You get the file **ReShade_Setup_6.9.1_Addon.exe**. Don't run it.
+1. Right-click that file and choose **7-Zip > Open archive**. In Windows 11 you may have to click **Show more options** first. Drag **ReShade64.dll** from the 7-Zip window into the **hunters_atlas_lantern** folder.
+1. In **hunters_atlas_lantern**, double-click **Copy Extra variables line.cmd**. A black window opens and copies the line you need. If it says **STILL MISSING**, fix that first and run it again. If Windows warns you about this file, you can skip it and copy the line below yourself.
+1. Start Lantern Engine and go to **Settings > Diagnostics > Log, capture and extra variables**. Click into the **Extra variables** box and press Ctrl+V to paste the line. If something is already in the box, keep it, add a space after it and paste the line there. Then start the game.
 
 The line is the same for everyone, wherever your Lantern Engine folder is:
 
