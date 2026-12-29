@@ -2,6 +2,12 @@
 
 The add-on by version, newest first. More detail is in `hunters_atlas/source/build/CHANGES.txt`.
 
+## 1.0: Safer lamp travel
+
+- Travel is refused to a lamp where a hostile hunter of the story waits: the Grand Cathedral (the Bloody Crow or Eileen) and the Tomb of Oedon (Henryk).
+- The block during a fight also holds while an enemy strikes at the lamp instead of the hunter.
+- The game's own lamps are never blocked by the map.
+
 ## 0.10: Padlocks on gates
 
 - A red padlock marks a gate that is still closed, a green open padlock one that has been opened.

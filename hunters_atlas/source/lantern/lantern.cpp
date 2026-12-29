@@ -169,11 +169,12 @@ bool BossFight() {              // a boss's health is on the screen
 }
 constexpr float kChase = 40;    // metres
 // 1: an enemy nearby is fighting this hunter, 0: none is, -1: cannot be read. Enemies that fight something else, or stand far off, do not count.
+// A lamp has a body of its own (model 9010), and hostile hunters strike at it when it is in their way: that still counts as fighting this hunter.
 int Chased() {
     const uintptr_t world = Ptr(image + 0x553e878), me = world ? Ptr(world + 0x60) : 0, list = world ? Ptr(world + 0x28) : 0;
     uint32_t blocks = 0, mine = 0; float here[3];
     if (!me || !list || !Read(world + 0x20, &blocks, 4) || blocks > 256 || !Read(me + 8, &mine, 4) || !Where(me, here)) return -1;
-    std::vector<uint64_t> found;
+    std::vector<uint64_t> found; std::vector<uint32_t> lamps, others;
     for (uint32_t b = 0; b < blocks; ++b) {
         const uintptr_t block = list + 0x160 * uintptr_t(b), at = Ptr(block + 0xc0); uint32_t count = 0;
         if (!at || !Read(block + 0xb8, &count, 4) || !count || count > 2048) continue;
@@ -181,12 +182,16 @@ int Chased() {
         if (!Read(at, found.data(), found.size() * 8)) continue;
         for (uint32_t i = 0; i < count; ++i) {
             const uintptr_t chr = found[size_t(i) * 7]; if (!chr || chr == me) continue;
+            int32_t model = 0; uint32_t self = 0; if (Read(chr + 0x74, &model, 4) && model == 9010) { if (Read(chr + 8, &self, 4)) lamps.push_back(self); continue; }
             const uintptr_t kind = Ptr(chr), control = kind == image + 0x538ebc0 ? Ptr(chr + 0x3b8) : kind == image + 0x538f310 ? Ptr(chr + 0x3c8) : 0;   // a beast or the like, or a human
             const uintptr_t mind = control ? Ptr(control + 0xb0) : 0, think = mind ? Ptr(mind + 0x560) : 0, aim = think ? Ptr(think + 0x18) : 0; uint32_t state = 0, target = 0; float v[3];
-            if (!aim || !Read(think + 0xc4, &state, 4) || state != 3 || !Read(aim + 0x50, &target, 4) || target != mine || Health(chr) <= 0 || !Where(chr, v)) continue;
-            if (std::hypot(v[0] - here[0], v[1] - here[1], v[2] - here[2]) < kChase) return 1;
+            if (!aim || !Read(think + 0xc4, &state, 4) || state != 3 || !Read(aim + 0x50, &target, 4) || Health(chr) <= 0 || !Where(chr, v)) continue;
+            if (std::hypot(v[0] - here[0], v[1] - here[1], v[2] - here[2]) >= kChase) continue;
+            if (target == mine) return 1;
+            others.push_back(target);
         }
     }
+    for (uint32_t t : others) if (std::find(lamps.begin(), lamps.end(), t) != lamps.end()) return 1;
     return 0;
 }
 int Blocked() {                 // as runtime_atlas_travel_blocked in lamp_travel.h

@@ -14,6 +14,8 @@ struct Destination {
     BbAtlasTravelDestination native{};
     bool available=false;
     bool discovered=false;
+    bool occupied=false;        // a hunter of the story waits there: the game offers no way to this lamp until that is over
+    nlohmann::json occupied_rule;
 };
 struct Pickup {
     float x=0,y=0,z=0;

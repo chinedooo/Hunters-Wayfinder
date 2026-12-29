@@ -65,7 +65,8 @@ Changes to the map files (maps-baked, from Hunters-Atlas-3.1-Lantern.zip)
 New in the folder lantern
 - Lamp travel in lantern.cpp follows runtime_atlas_state.c: the same three functions of the game, called where the game reads its controller.
   They are only used if their code and the code around them is as expected; otherwise the choice is not shown. Travel is refused while a boss's
-  health is on the screen, while an enemy within 40 metres is fighting the hunter, and over the game's menus. How to tell was found by
+  health is on the screen, while an enemy within 40 metres is fighting the hunter (or strikes at the lamp beside them), at a lamp where a hostile hunter of the story waits
+  (maps\features.json, "occupied"), and over the game's menus. How to tell was found by
   reading the game's own code and memory.
 - lantern.cpp: a ReShade add-on that runs the map in Lantern Engine. It reads the game the way runtime_map.c, runtime_atlas_state.c and
   runtime_atlas_release.h of Hunter's Atlas do. Only lamp travel changes anything: see below.

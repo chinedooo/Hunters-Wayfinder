@@ -87,6 +87,7 @@ void Init(const std::filesystem::path& directory) {
             if(on.size()>8||off.size()>8||d.native.return_point<=0)throw std::runtime_error("Invalid travel conditions");
             for(const auto& id:on)d.native.on[d.native.on_count++]=id.get<unsigned>();
             for(const auto& id:off)d.native.off[d.native.off_count++]=id.get<unsigned>();
+            if(lamp.contains("occupied"))d.occupied_rule=lamp.at("occupied");
             destinations.push_back(std::move(d));
         }
         std::stable_sort(destinations.begin(),destinations.end(),[](const auto& a,const auto& b){return a.area==b.area?a.native.return_point<b.native.return_point:a.area<b.area;});
@@ -101,6 +102,8 @@ void Refresh(bool location_valid) {
         d.available=d.discovered;
         for(unsigned i=0;i<d.native.on_count;++i)d.available=d.available&&flag(d.native.on[i])==1;
         for(unsigned i=0;i<d.native.off_count;++i)d.available=d.available&&flag(d.native.off[i])==0;
+        d.occupied=valid&&!d.occupied_rule.is_null()&&evaluate(d.occupied_rule)!=0;   // not known counts as occupied
+        if(d.occupied)d.available=false;
         // Hunter's Dream has no lamp-unlock bit; its authored visit/availability
         // conditions provide the discovery state. Unknown reads remain hidden.
         if(!d.native.unlock_flag)d.discovered=d.available;

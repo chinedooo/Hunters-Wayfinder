@@ -989,7 +989,7 @@ void Draw() {
             const auto spot=pictured?BbWorld::places[its].Out(d.x,d.z):ImVec2();const auto p=!pictured||(here&&picture<1)?project(d.x,d.z):on_world(spot.x,spot.y);if(p.x<origin.x||p.y<origin.y||p.x>origin.x+canvas_size.x||p.y>origin.y+canvas_size.y)continue;
             drawn_lamps.push_back({{"name",d.name},{"available",d.available},{"x",p.x},{"y",p.y}});
             const bool pointer_near=BbMapFeatures::TravelEnabled()&&std::hypot(pointer.x-p.x,pointer.y-p.y)<20*scale;
-            if(!BbMapFeatures::TravelEnabled()&&shown>.5f){const size_t before=finds.size();touch(p,big*.6f,big*.6f,d.available?d.name:d.name+"\nLocked or currently unavailable",paper,-1);if(d.available&&finds.size()>before)finds.back().lamp=int(i);}
+            if(!BbMapFeatures::TravelEnabled()&&shown>.5f){const size_t before=finds.size();touch(p,big*.6f,big*.6f,d.available?d.name:d.name+(d.occupied?"\nNo travel while a hunter waits here":"\nLocked or currently unavailable"),paper,-1);if(d.available&&finds.size()>before)finds.back().lamp=int(i);}
             if(d.available&&(selected_destination==int(i)||pointer_near))draw->AddCircle(p,20*scale,IM_COL32(233,206,143,220),32,1.5f*scale);
             BbMapArt::DrawIcon(draw,BbWorld::Boss(d)?"lamp-boss":"lamp-lit",p,big*scale,0,BbWorld::Fade(d.available?IM_COL32_WHITE:IM_COL32(100,100,100,125),shown));
             if((pointer_near || (confirm&&selected_destination==int(i)))&&!dialog_was_open&&(UsesControllerGlyphs()||hovered||confirm)) {
@@ -1102,7 +1102,7 @@ void Draw() {
             dialog->AddText(font,19*scale,point(20,13),paper,"Travel to lamp");
             dialog->AddLine(point(20,43),point(330,43),rule,scale);
             const auto& d=destinations[travel_dialog];
-            const char* why=!d.available?"This lamp is unavailable right now.":BbTravel::Why(runtime_atlas_travel_blocked());
+            const char* why=d.occupied?"Not while a hunter waits at this lamp.":!d.available?"This lamp is unavailable right now.":BbTravel::Why(runtime_atlas_travel_blocked());
             const bool ready=!cancel_dialog&&!why&&BbTravel::Active();
             const std::string message="Travel to "+d.name+"?";
             dialog->AddText(font,std::min(17*scale,17*scale*310*scale/font->CalcTextSizeA(17*scale,FLT_MAX,0,message.c_str()).x),point(20,54),paper,message.c_str());
