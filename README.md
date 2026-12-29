@@ -145,7 +145,7 @@ You only need this if you want to change the code: the built add-on is in the re
 ## Credits
 
 - **MikeTat1988 and contributors**: made [Hunter's Atlas](https://github.com/MikeTat1988/HuntersAtlas), which this mod is based on. The background, the icons, some data files and much of the code are from it. The maps were redrawn for this mod from the game's data
-- **Filipe Ramos (u/Dibilowas)**: the "Bloodborne World Map", which the look of the redrawn maps and the layout of the world map are modelled on
+- **Filipe Ramos (u/Dibilowas)**: the look of the redrawn maps and the layout of the world map are inspired by the "Bloodborne World Map"
 - **Supermedo and contributors**: [bbport](https://github.com/Supermedo/bloodborne_pc), the port Hunter's Atlas was first made for
 - **Awaken**: [Lantern Engine](https://github.com/Awakenchan/LanternEngine)
 - **crosire**: [ReShade](https://reshade.me)

@@ -33,7 +33,7 @@ Changes to the map
 - Closing the game while an area was still loading left it running unseen, for ever. The loading jobs are now never waited for at the very end.
 
 Changes to the map files (maps-baked, from Hunters-Atlas-3.1-Lantern.zip)
-- navigation.a3z of all 16 areas was drawn anew in a new format (schema 2). The look is modelled on the "Bloodborne World Map" by Filipe Ramos
+- navigation.a3z of all 16 areas was drawn anew in a new format (schema 2). The look is inspired by the "Bloodborne World Map" by Filipe Ramos
   (u/Dibilowas): flat area colours, straight walls, lighter floors higher up. Nothing was copied from that picture except the choice of colours; all shapes
   come from the game's own data.
   Floor the hunter cannot reach was taken out: treetops, roofs, water far below, planes outside the walls. What counts as reachable was worked out from the
