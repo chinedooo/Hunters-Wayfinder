@@ -1,12 +1,14 @@
 # Hunter's Wayfinder
 
-A full map for Bloodborne on PC. Lantern Engine is the first version supported; [other ports](#to-do-other-ports) are still to be tested.
+Hunter's Wayfinder adds a full-screen map to Bloodborne on PC. Press Back while you play to see where you are, which way you are facing and what is around you: lamps, items, NPCs, bosses, gates and ladders.
 
-**[Download the latest release](https://github.com/chinedooo/Hunters-Wayfinder/releases/latest)**. It is complete: ReShade is included.
+Every area has its own map, with each floor in its own colour. Zoom out to see how all the areas fit together on one world map.
+
+It runs in [Lantern Engine](https://github.com/Awakenchan/LanternEngine). [Other ports](#to-do-other-ports) are still to be tested.
+
+**[Download the latest release](https://github.com/chinedooo/Hunters-Wayfinder/releases/latest)**
 
 **Based on [Hunter's Atlas](https://github.com/MikeTat1988/HuntersAtlas) by MikeTat1988. The maps were redrawn for this mod from the game's data.** The background, the icons, some data files and much of the code are his.
-
-This add-on runs in current versions of Lantern Engine and can turn the map to match the way your hunter is facing. On the redrawn maps, every level has its own colour, stairs and ramps are marked, and places you can't reach are gone. Zoom out, and they join into one world map.
 
 ![The world map](images/world-map.jpg)
 
@@ -15,7 +17,7 @@ This add-on runs in current versions of Lantern Engine and can turn the map to m
 - **Hunters-Wayfinder-for-Lantern-1.0**: an area shows on the map once you have lit one of its lamps
 - **Hunters-Wayfinder-for-Lantern-1.0-Find-the-Maps**: each area's map lies somewhere in the area, off the main path, and glows purple. Find it and press A to take it. Until then the area is only a dark smudge. If you beat the area's main boss first, its map opens too
 
-![Find the Maps: a map glows purple](images/map-to-find.jpg)
+![A map to find, glowing purple](images/map-to-find.jpg)
 
 Everything else is the same in both. In this repository, the second version is the first one plus the files in [`find-the-maps`](find-the-maps).
 
@@ -35,23 +37,23 @@ Everything else is the same in both. In this repository, the second version is t
 
 **Lamp travel is optional and off by default.** You can only turn it on or off in the Hunter's Dream, so it's a choice you make before you set out. When it's on, point at any lamp you have lit, press A and confirm. You also wake up there if you die.
 
-**When it won't let you travel**, so it can't be used to escape:
+**You can't travel:**
 
-- **Boss fights:** while a boss's health bar is on the screen
-- **Enemies after you:** while an enemy within 40 metres is fighting you. Enemies that haven't noticed you, that are fighting something else, or that are further away don't count. Kill it or get away from it, and you can travel again
-- **A hostile hunter waiting at the lamp:** the Grand Cathedral while the Bloody Crow or a hostile Eileen is there, and the Tomb of Oedon while Henryk is there. Otherwise you would arrive in the middle of a fight you can't leave. Once they are gone, the lamp works again
-- **A lamp you can't use:** one you haven't lit, or one that is out of use at that point in the story
-- **Not in control:** while you are dead, or while a menu, shop, question or cutscene of the game is open
+- During a boss fight
+- While an enemy within 40 metres is fighting you. Defeat it or get away from it, and you can travel again
+- To a lamp where a hostile hunter is waiting. Once they are gone, you can travel there again
+- To a lamp you haven't lit, or one that can't be used at that point in the story
+- While you are dead, or while a menu, shop, question or cutscene is open
 
-The map tells you why when you try. The game's own lamps are never blocked by the map.
+If you try, the map tells you why. The game's own lamps always work as usual.
 
 The map changes no game files. It only reads the game's memory, with two exceptions that call the game's own functions: lamp travel, and taking a map in the Find the Maps version, which is noted in your save.
 
 ## Pictures
 
-**Find the Maps: a map taken**
+**Finding a map**
 
-![Find the Maps: a map taken](images/map-found.jpg)
+![Finding a map](images/map-found.jpg)
 
 **Central Yharnam**
 
@@ -93,12 +95,9 @@ The map changes no game files. It only reads the game's memory, with two excepti
 
 - Bloodborne 1.09 (CUSA00207)
 - Lantern Engine. Made and tested on 0.9.44-beta.1; other versions are untested
-- [ReShade](https://reshade.me) 6.9.1 is included, unmodified. You don't need to download it
 - Offline play. This was not made or tested for online play
 
 ## Install
-
-Close the game and Lantern Engine first.
 
 1. [Download](https://github.com/chinedooo/Hunters-Wayfinder/releases/latest) one of the two zips and extract it. Put the two extracted folders, **hunters_atlas** and **hunters_atlas_lantern**, into your Lantern Engine folder.
 1. Optional: in **hunters_atlas_lantern**, double-click **Check installation.cmd**. It checks that everything was put in the right place.
@@ -119,9 +118,9 @@ Lantern Engine folder
 └─ hunters_atlas_lantern
 ```
 
-**To remove it:** clear the Extra variables line, then delete the two folders.
+**To uninstall:** remove the line from Extra variables, then delete the two folders.
 
-**Your save:** Removing the mod does not harm your save, and that includes Find the Maps. A map you find is only a small mark in the save that the game itself never uses. Tested on Lantern Engine: a save with found maps loaded and saved normally without the mod, and the finds were still there when the mod was put back.
+**Your save:** Find the Maps stores the maps you have found in your save. Removing the mod is safe: your save keeps working without it, and your maps are still there if you install it again.
 
 ## Controls
 
@@ -156,10 +155,8 @@ Hunter's Wayfinder only supports Lantern Engine so far. These are the other port
 - Lamps and items added or moved by other mods may be missing from the map or in the wrong place
 - NPCs are marked at every place they can be. The map does not know where they are in your story
 - After you open a page of the pause menu (Inventory, Gear, System), the Map tile is gone until you open the pause menu again
-- In the pause menu, use the Map tile: Back and M only open the map while you are playing. If one of the game's menus opens while the map is up, the map closes
 - A Lantern Engine update could stop the map from working until this is updated
 - If the map doesn't open, look in hunters_atlas\hunters_atlas.log
-- If the game doesn't start, clear the Extra variables line
 
 ## Virus scan
 
