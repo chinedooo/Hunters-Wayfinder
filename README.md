@@ -161,6 +161,10 @@ Hunter's Wayfinder only supports Lantern Engine so far. These are the other port
 - If the map doesn't open, look in hunters_atlas\hunters_atlas.log
 - If the game doesn't start, clear the Extra variables line
 
+## Virus scan
+
+0 of 66 scanners on VirusTotal flagged either zip on 29 December 2026: [normal version](https://www.virustotal.com/gui/file/a3257db7b5988a07dfed1cd849e1a18bc9342e6ce925e6888e8eedd8e4999db5), [Find the Maps](https://www.virustotal.com/gui/file/b24608f5f9ae94b102092ce15c963d08e13f607d3c39494a956e22f5282e95f1).
+
 ## Building
 
 You only need this if you want to change the code: the built add-on is in the release, and in `hunters_atlas_lantern`. GitHub builds it from this source and checks that both are the same file. To build it, run `hunters_atlas/source/build/build-msvc.cmd` with Microsoft's compiler (Visual Studio 2022, 64-bit). [build.yml](.github/workflows/build.yml) shows the headers it needs and how GitHub runs it. `build.sh` builds it with GCC instead. The files and folders still carry the name of the original, `hunters_atlas`.
