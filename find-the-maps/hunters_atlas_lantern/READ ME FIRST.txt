@@ -34,7 +34,7 @@ VK_INSTANCE_LAYERS=VK_LAYER_reshade VK_ADD_LAYER_PATH=..\hunters_atlas_lantern R
 
 FIND THE MAPS
   In this version an area's map does not open at its lamp. It lies somewhere in the area, off the main path, and glows purple.
-  Stand next to it and press A to take it. The game then saves. Until you have it, the area is only a dark smudge on the world map.
+  Stand next to it and press A to take it. Until you have it, the area is only a dark smudge on the world map.
   Yahar'gul has two, because you can get there in two ways; either one is enough. Byrgenwerth and the Lecture Building have one each.
   If you beat the area's main boss first, its map opens as well, so an old save keeps the maps of areas you have finished.
   To go back to maps that open at lamps, delete hunters_atlas\maps\map_pickups.json with the game closed. Bringing the file back brings your finds back.

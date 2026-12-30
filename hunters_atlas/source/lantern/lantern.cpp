@@ -25,7 +25,10 @@
 #include "vkmin.h"
 #include "zlib.h"
 using namespace reshade::api;
-#define SYSV __attribute__((sysv_abi))
+#include "sysv.h"
+#ifdef _MSC_VER
+extern "C" int32_t PadReadFromGame(int32_t, void *);      // sysv.asm; goes on to PadReadHere
+#endif
 
 namespace {
 HMODULE self;
@@ -224,9 +227,9 @@ void Depart() {                 // where the game reads its controller, on the g
     if (why || PlayerToken() != trip.player || GetTickCount64() - trip.since > 3000 || !LampLit(trip.to)) { Say("travel to %d not started (%d)", trip.to.return_point, why); trip_state = -1; return; }
     Say("travelling to %d", trip.to.return_point);
     trip.since = GetTickCount64(); trip_state = 2;
-    reinterpret_cast<SYSV void (*)(int32_t)>(image + 0x156d110)(trip.to.return_point);
-    reinterpret_cast<SYSV void (*)(int32_t)>(image + 0x156d0e0)(1);
-    reinterpret_cast<SYSV void (*)(int32_t, int32_t)>(image + 0x132e050)(0, trip.to.return_point);
+    Game<void>(image + 0x156d110, trip.to.return_point);
+    Game<void>(image + 0x156d0e0, 1);
+    Game<void>(image + 0x132e050, 0, trip.to.return_point);
 }
 #include "finds.h"
 int TripState() {
@@ -311,7 +314,7 @@ struct PadData { uint32_t buttons; uint8_t axis[4], trigger[2], pad[2]; float mo
 constexpr uint32_t kTouch = 0x100000;
 constexpr uint64_t kHoldMs = 350;
 constexpr int kVolume = 100;                 // per cent of the game's own menu sounds; config\sound.ini can change it
-SYSV int32_t (*pad_read)(int32_t, PadData *);
+uintptr_t pad_read;                          // Lantern's scePadReadState
 std::atomic<bool> view_down{false};          // the controller's View (Back) button, from SDL's events
 struct { uint32_t buttons; unsigned triggers; } release;
 struct { bool was, waiting, passing; uint64_t since; } view;
@@ -353,11 +356,17 @@ void Route(PadData *p) {
     p->buttons = out & ~release.buttons;
     for (int i = 0; i < 2; ++i) if (release.triggers & (1u << i)) { if (p->trigger[i] > 32) p->trigger[i] = 0; else release.triggers &= ~(1u << i); }
 }
-SYSV int32_t PadRead(int32_t handle, PadData *p) {
-    const int32_t r = pad_read(handle, p);
+int32_t PadReadBoth(int32_t handle, PadData *p) {
+    const int32_t r = Game<int32_t>(pad_read, handle, p);
     if (!r && p && ready.load(std::memory_order_acquire)) { Route(p); Depart(); FindWork(p->buttons); }
     return r;
 }
+#ifdef _MSC_VER
+void *const kPadRead = reinterpret_cast<void *>(PadReadFromGame);
+#else
+__attribute__((sysv_abi)) int32_t PadReadFromGame(int32_t handle, PadData *p) { return PadReadBoth(handle, p); }
+void *const kPadRead = reinterpret_cast<void *>(PadReadFromGame);
+#endif
 // Lantern's scePadReadState, from its export table; then the game's own pointer to it is redirected.
 bool HookPad() {
     const uintptr_t exe = reinterpret_cast<uintptr_t>(GetModuleHandleA(nullptr));
@@ -376,16 +385,16 @@ bool HookPad() {
         if (name) scan(&name, 8, 8, [&](uintptr_t p) {
             const uintptr_t f = *reinterpret_cast<uintptr_t *>(p + 16), label = *reinterpret_cast<uintptr_t *>(p + 8);
             char text[16]; if (!Read(label, text, 16) || memcmp(text, "scePadReadState", 16)) return false;
-            pad_read = reinterpret_cast<decltype(pad_read)>(f); return true; });
+            pad_read = f; return true; });
         if (!pad_read) { Say("controller: Lantern's pad function was not found"); return true; }
     }
     int count = 0;
     for (uintptr_t page = image + kDataAt; page < image + kDataAt + kDataSize; page += 0x1000) {
         uint64_t words[512]; if (!Read(page, words, sizeof words)) continue;
-        for (int i = 0; i < 512; ++i) if (words[i] == reinterpret_cast<uintptr_t>(pad_read)) {
+        for (int i = 0; i < 512; ++i) if (words[i] == pad_read) {
             void **slot = reinterpret_cast<void **>(page + 8 * i); DWORD old;
             if (!VirtualProtect(slot, 8, PAGE_READWRITE, &old)) continue;
-            InterlockedExchangePointer(slot, reinterpret_cast<void *>(PadRead)); VirtualProtect(slot, 8, old, &old); ++count;
+            InterlockedExchangePointer(slot, kPadRead); VirtualProtect(slot, 8, old, &old); ++count;
         }
     }
     if (count) Say("controller: connected (%d)", count);
@@ -709,6 +718,9 @@ void runtime_audio_menu_event(int select) { if (select) opened_at = GetTickCount
 void runtime_audio_menu_stats(BbMenuSoundStats *out) { if (out) *out = {}; }
 }
 
+#ifdef _MSC_VER
+extern "C" int32_t PadReadHere(int32_t handle, void *p) { return PadReadBoth(handle, static_cast<PadData *>(p)); }
+#endif
 bool Map::GameBusy() { return Busy(); }
 
 extern "C" __declspec(dllexport) const char *NAME = "Hunter's Wayfinder";

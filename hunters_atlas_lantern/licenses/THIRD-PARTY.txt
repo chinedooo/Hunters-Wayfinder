@@ -85,7 +85,7 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 
 ------------------------------------------------------------------------------
 
-winpthreads, from mingw-w64  https://www.mingw-w64.org
+winpthreads, from mingw-w64 (only in an add-on you build with GCC)  https://www.mingw-w64.org
 
 Copyright (c) 2011-2016 mingw-w64 project
 

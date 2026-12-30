@@ -82,6 +82,7 @@ New in the folder lantern
 - font.h: reads the game's own title font (menu\<language>\font.gfx) from your copy of the game.
 - HuntersAtlas.fx: puts the map over the game's picture.
 
-Built with GCC 16 (build.sh). inc\, sha256.c and unzip.cpp stand in for SDL3's, OpenSSL's and zlib's headers and code. Also needed, not
-included here: nlohmann/json 3.12.0, the Vulkan headers 1.4.304 and the ReShade 6.8.0 headers. build.sh says where to point them.
+Built with Microsoft's compiler (build-msvc.cmd); build.sh builds it with GCC. The game's own functions take their arguments in another way than
+Windows programs do: sysv.h and sysv.asm in the folder lantern pass them on. inc\, sha256.c and unzip.cpp stand in for SDL3's, OpenSSL's and zlib's headers and code. Also needed, not
+included here: nlohmann/json 3.12.0, the Vulkan headers 1.4.304 and the ReShade 6.8.0 headers. Both scripts say where to point them.
 version.rc gives the file its name and version. sdl3.def and vulkan-1.def list the functions it uses from SDL3.dll and vulkan-1.dll.
