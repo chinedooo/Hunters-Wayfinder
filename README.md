@@ -161,21 +161,9 @@ Hunter's Wayfinder only supports Lantern Engine so far. These are the other port
 - If the map doesn't open, look in hunters_atlas\hunters_atlas.log
 - If the game doesn't start, clear the Extra variables line
 
-## If your antivirus warns you
-
-Some virus scanners may flag `hunters_atlas.addon64`. On VirusTotal the same file was scanned twice: the first time no scanner flagged it, the second time only Microsoft's did, as "Wacatac.C!ml" ([current result](https://www.virustotal.com/gui/file/041b83e03eb4acb21f66b08ee5b2be8fb37f7d1503cf3a337e432109f852e675)). Windows' own antivirus found nothing on my PC.
-
-I believe this is a false alarm. To show the map, the add-on reads the running game's memory and connects itself to Lantern's controller and keyboard functions. Scanners can find that suspicious, and the file is new and has no paid signature.
-
-You don't have to take my word for it:
-
-- All of the source code is here, and GitHub builds the add-on from it. The [build log](https://github.com/chinedooo/Hunters-Wayfinder/actions/workflows/build.yml) is public
-- With the same version of the compiler and the same headers you get the same file, byte for byte. See [Building](#building)
-- To check that your download was built here, use the [GitHub CLI](https://cli.github.com): `gh attestation verify hunters_atlas.addon64 --repo chinedooo/Hunters-Wayfinder`
-
 ## Building
 
-You only need this if you want to change the code: the built add-on is in the release, and in `hunters_atlas_lantern`. GitHub builds it from this source and checks that both are the same file. To build it, run `hunters_atlas/source/build/build-msvc.cmd` with Microsoft's compiler (Visual Studio 2022, 64-bit). [build.yml](.github/workflows/build.yml) shows the headers it needs and how GitHub runs it. `build.sh` builds it with GCC instead, but more scanners flag files made that way. The files and folders still carry the name of the original, `hunters_atlas`.
+You only need this if you want to change the code: the built add-on is in the release, and in `hunters_atlas_lantern`. GitHub builds it from this source and checks that both are the same file. To build it, run `hunters_atlas/source/build/build-msvc.cmd` with Microsoft's compiler (Visual Studio 2022, 64-bit). [build.yml](.github/workflows/build.yml) shows the headers it needs and how GitHub runs it. `build.sh` builds it with GCC instead. The files and folders still carry the name of the original, `hunters_atlas`.
 
 - `hunters_atlas/source/lantern`: the ReShade add-on that runs the map in Lantern Engine
 - `hunters_atlas/source/compact`, `atlas2` and `native`: MikeTat1988's code with our changes. Each changed file says so at its top

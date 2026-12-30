@@ -7,7 +7,7 @@ A full map for Bloodborne in Lantern Engine. Based on [Hunter's Atlas](https://g
 
 Each zip is complete. [ReShade](https://reshade.me) 6.9.1 by crosire is included, unmodified. Follow [Install](https://github.com/chinedooo/Hunters-Wayfinder#install), or `READ ME FIRST.txt` in the zip.
 
-The add-on in the zips is built by GitHub from the source code here. If your antivirus warns you, see [If your antivirus warns you](https://github.com/chinedooo/Hunters-Wayfinder#if-your-antivirus-warns-you).
+The add-on in the zips is built by GitHub from the source code here.
 
 The "Source code" files are only for people who want to build it themselves.
 
