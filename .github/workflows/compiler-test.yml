@@ -1,0 +1,27 @@
+name: Compiler test
+on:
+  push:
+    branches: [compiler-test]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build with Microsoft's compiler
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvars64.bat"
+          mkdir out
+          rc /nologo /fo version.res version.rc || exit /b 1
+          cl /nologo /std:c++20 /O2 /MT /EHsc /DNDEBUG /LD empty.cpp version.res /Fe:out\test-empty-msvc.addon64 /link /Brepro || exit /b 1
+      - name: Keep the result on this branch
+        shell: bash
+        run: |
+          git config user.name github-actions
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          sha256sum out/test-empty-msvc.addon64
+          git add -f out/test-empty-msvc.addon64
+          git commit -m "Built file [skip ci]"
+          git push
