@@ -1,0 +1,13 @@
+LIBRARY SDL3.dll
+EXPORTS
+SDL_GetGamepadTypeForID
+SDL_GetTicks
+SDL_GetWindowFromID
+SDL_GetWindowID
+SDL_GetWindowPixelDensity
+SDL_GetWindowSizeInPixels
+SDL_GetWindows
+SDL_PushEvent
+SDL_RunOnMainThread
+SDL_SetWindowSize
+SDL_free

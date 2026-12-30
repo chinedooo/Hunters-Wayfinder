@@ -1,0 +1,27 @@
+#include <winver.h>
+1 VERSIONINFO
+FILEVERSION 1,0,0,0
+PRODUCTVERSION 1,0,0,0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_DLL
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "CompanyName", "chinedooo"
+      VALUE "FileDescription", "Hunter's Wayfinder: map add-on for Bloodborne in Lantern Engine"
+      VALUE "FileVersion", "1.0.0.0"
+      VALUE "InternalName", "hunters_atlas"
+      VALUE "OriginalFilename", "hunters_atlas.addon64"
+      VALUE "ProductName", "Hunter's Wayfinder for Lantern Engine"
+      VALUE "ProductVersion", "1.0"
+      VALUE "LegalCopyright", "GPL-2.0-or-later. Based on Hunter's Atlas by MikeTat1988"
+      VALUE "Comments", "Source code: https://github.com/chinedooo/Hunters-Wayfinder"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x0409, 0x04B0
+  END
+END
