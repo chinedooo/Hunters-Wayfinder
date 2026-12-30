@@ -1,0 +1,19 @@
+lantern.cpp
+map.cpp
+vector_backend.cpp
+sha256.c
+bbport_map.cpp
+map_vector.cpp
+bbport_map_art.cpp
+bbport_map_controller.cpp
+bbport_map_features.cpp
+bbport_atlas_menu.cpp
+unzip.cpp
+imgui.cpp
+imgui_draw.cpp
+imgui_tables.cpp
+imgui_widgets.cpp
+ Assembling: ..\lantern\sysv.asm
+   Creating library objm\sdl3.lib and object objm\sdl3.exp
+   Creating library objm\vulkan-1.lib and object objm\vulkan-1.exp
+   Creating library objm\out.lib and object objm\out.exp
